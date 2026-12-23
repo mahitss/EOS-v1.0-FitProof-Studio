@@ -1,5 +1,9 @@
 # Render Blueprint — FitProof Studio API (apps/api)
 # Free plan, native Go runtime, health check on /healthz.
+# Go version: apps/api/go.mod requires Go 1.26.0. Render's native Go runtime tracks
+# the latest stable Go 1.x (which satisfies that minimum) and cannot pin an exact Go
+# version without a custom Dockerfile. CI (.github/workflows/ci.yml) pins Go 1.26.x
+# to guard the declared minimum.
 # PORT is not listed here: Render injects it automatically at runtime.
 
 services:
