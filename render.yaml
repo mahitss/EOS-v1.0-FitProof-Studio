@@ -1,0 +1,23 @@
+# Render Blueprint — FitProof Studio API (apps/api)
+# Free plan, native Go runtime, health check on /healthz.
+# PORT is not listed here: Render injects it automatically at runtime.
+
+services:
+  - type: web
+    name: fitproof-api
+    runtime: go
+    plan: free
+    rootDir: apps/api
+    buildCommand: go build -o bin/api .
+    startCommand: ./bin/api
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: ALLOWED_ORIGIN
+        sync: false
+      - key: CLOTHSY_BASE_URL
+        value: https://api.clothsyai.fabricvton.com/api/v1
+      - key: CLOTHSY_API_KEY
+        sync: false
+      - key: CREDIT_BUDGET_CAP
+        value: "100"
