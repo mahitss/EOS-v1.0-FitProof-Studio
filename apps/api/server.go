@@ -18,9 +18,16 @@ type healthResponse struct {
 	Mode    string `json:"mode"`
 }
 
-// newRouter wires the HTTP routes and middleware for fitproof-api.
-// CORS is locked to the single configured ALLOWED_ORIGIN.
+// newRouter wires the HTTP routes and middleware for fitproof-api with the
+// production try-on service.
 func newRouter(cfg Config) http.Handler {
+	return newRouterWithService(cfg, newTryonService(cfg, tryonServiceOptions{}))
+}
+
+// newRouterWithService is newRouter with an injected try-on service, letting
+// tests shorten demo delays and point the Clothsy client at a mock server.
+// CORS is locked to the single configured ALLOWED_ORIGIN.
+func newRouterWithService(cfg Config, svc *tryonService) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	r.Use(cors.Handler(cors.Options{
@@ -32,6 +39,8 @@ func newRouter(cfg Config) http.Handler {
 	}))
 
 	r.Get("/healthz", healthHandler(cfg))
+	r.Post("/api/tryons/stream", svc.handleStream)
+	r.Get("/api/stats", svc.handleStats)
 
 	return r
 }

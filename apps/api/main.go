@@ -14,10 +14,14 @@ import (
 
 const (
 	readHeaderTimeout = 5 * time.Second
-	readTimeout       = 10 * time.Second
-	writeTimeout      = 15 * time.Second
-	idleTimeout       = 60 * time.Second
-	shutdownTimeout   = 10 * time.Second
+	// readTimeout bounds the whole request read, including up to 10 MB of
+	// multipart upload, so it is longer than a plain JSON endpoint would need.
+	readTimeout = 30 * time.Second
+	// writeTimeout applies to ordinary responses. SSE handlers extend their
+	// own write deadline (see sse.go) to cover the 60s generation poll window.
+	writeTimeout    = 15 * time.Second
+	idleTimeout     = 60 * time.Second
+	shutdownTimeout = 10 * time.Second
 )
 
 func main() {
