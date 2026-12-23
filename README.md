@@ -2,9 +2,13 @@
 
 Monorepo for **FitProof Studio** — HackTheFashion Global '26, Track: Try-On Commerce.
 
-M001.1 is a gated baseline scaffold: a deployable Next.js web shell and a Go API with
-health checks, strict environment validation, and locked-down CORS. No Clothsy calls,
-caching, or try-on features are implemented yet (those belong to M002 and M003).
+M002.1 delivers the **API core**: strict multipart validation, SHA-256 result cache,
+singleflight request coalescing, an atomic credit budget guard, a server-side Clothsy
+REST client with an honest demo-mode fallback, an SSE progress stream at
+`POST /api/tryons/stream`, and in-memory telemetry at `GET /api/stats`.
+
+`apps/web` is still the M001.1 presentation shell (health badge only) and was not
+changed in this milestone.
 
 ## Repository layout
 
@@ -16,13 +20,23 @@ caching, or try-on features are implemented yet (those belong to M002 and M003).
 ├── render.yaml             # Render Blueprint for apps/api (free plan)
 └── apps
     ├── api                 # Go + chi backend (Render)
+    │   ├── api_errors.go   # Stable error codes + typed JSON error writer
     │   ├── config.go       # Env loading + strict validation
     │   ├── config_test.go
     │   ├── go.mod
     │   ├── go.sum
-    │   ├── health_test.go  # /healthz and CORS tests
+    │   ├── health_test.go
     │   ├── main.go         # Entrypoint, timeouts, graceful shutdown
-    │   └── server.go       # Router, CORS, /healthz handler
+    │   ├── server.go       # Router, CORS, /healthz, /api/tryons/stream, /api/stats
+    │   ├── sse.go          # SSE writer + event payload types
+    │   ├── tryon.go        # Pipeline: cache -> singleflight -> credits -> live/demo -> SSE
+    │   ├── validate.go     # Bounded multipart parsing, magic-byte sniffing, field rules
+    │   ├── *_test.go       # Validation, demo/live pipeline, SSE, credits, stats, CORS tests
+    │   └── internal
+    │       ├── cache/      # Cache interface + bounded in-memory implementation (SHA-256 keys)
+    │       ├── clothsy/    # Clothsy REST client (upload, create, poll) + typed errors
+    │       ├── credits/    # Thread-safe credit budget guard (reserve/refund)
+    │       └── stats/      # Thread-safe in-memory aggregates
     └── web                 # Next.js App Router + TypeScript + Tailwind (Vercel)
         ├── app
         │   ├── globals.css
@@ -38,27 +52,28 @@ caching, or try-on features are implemented yet (those belong to M002 and M003).
         └── tsconfig.json
 ```
 
-Only the directories and files listed above exist in each app (build outputs and
-`node_modules` are omitted from the diagram).
+Build outputs and `node_modules` are omitted from the diagram.
 
 ## Stack (₹0)
 
-| App        | Tech                                   | Host             |
-| ---------- | -------------------------------------- | ---------------- |
-| `apps/web` | Next.js 16 (App Router), TypeScript, Tailwind CSS 4 | Vercel Hobby     |
-| `apps/api` | Go, `go-chi/chi/v5`, `go-chi/cors`     | Render Free      |
+| App        | Tech                                                        | Host             |
+| ---------- | ----------------------------------------------------------- | ---------------- |
+| `apps/web` | Next.js 16 (App Router), TypeScript, Tailwind CSS 4         | Vercel Hobby     |
+| `apps/api` | Go, `go-chi/chi/v5`, `go-chi/cors`, `golang.org/x/sync`    | Render Free      |
 
 ## Prerequisites
 
 - Node.js 20.9+ (verified with v24.11.0) and npm (verified with 11.6.1)
-- Go 1.24+ (verified with go1.27.0)
+- Go 1.26+ (verified with go1.27.0); `go.mod` requires Go 1.26 because
+  `golang.org/x/sync v0.25.0` declares `go 1.26.0`
 
 ## Local development
 
 ### 1. API (`apps/api`)
 
 Run from `apps/api`. The API reads configuration from the process environment only; it
-does not load `.env` files. Every variable has a safe default, so it starts with zero setup.
+does not load `.env` files. Every variable has a safe default, so it starts with zero setup
+in **demo mode** (no `CLOTHSY_API_KEY`).
 
 ```bash
 cd apps/api
@@ -71,6 +86,18 @@ Verify:
 ```bash
 curl http://localhost:8080/healthz
 # {"status":"ok","service":"fitproof-api","mode":"demo"}
+
+curl http://localhost:8080/api/stats
+# {"total_requests":0,"cache_hits":0,"live_runs":0,"demo_runs":0,"credits_used":0,
+#  "credits_remaining":100,"avg_total_ms":0,"avg_upload_ms":0,"avg_generation_ms":0,
+#  "avg_client_preflight_ms":0,"mode":"demo"}
+
+curl -N -X POST http://localhost:8080/api/tryons/stream \
+  -F "person_image=@person.jpg" \
+  -F "garment_image=@garment.png" \
+  -F "garment_title=Linen Summer Dress" \
+  -F "consent=true" \
+  -F "client_preflight_ms=120"
 ```
 
 Optional overrides (example for bash):
@@ -97,7 +124,6 @@ npm run dev
 
 Open http://localhost:3000. The status badge pings `GET ${NEXT_PUBLIC_API_URL}/healthz`
 on page load and shows **Connected (demo)**, **Connected (live)**, or **Unreachable**.
-
 `NEXT_PUBLIC_API_URL` is inlined at build time, so restart `npm run dev` (or rebuild)
 after changing it.
 
@@ -107,7 +133,9 @@ after changing it.
 # API (from apps/api)
 go build ./...
 go vet ./...
+gofmt -l .            # must print nothing
 go test -v ./...
+go test -race -v ./...   # requires a working C toolchain (CGO_ENABLED=1)
 
 # Web (from apps/web)
 npm run lint
@@ -116,25 +144,30 @@ npm run build
 
 ## Environment variables
 
-See [`.env.example`](.env.example) for the documented template.
+See [`.env.example`](.env.example) for the documented template. M002.1 adds no new
+variables.
 
 | Variable               | Read by     | Default                                          | Rules                                                        |
 | ---------------------- | ----------- | ------------------------------------------------ | ------------------------------------------------------------ |
 | `PORT`                 | `apps/api`  | `8080`                                           | Integer 1–65535                                              |
 | `ALLOWED_ORIGIN`       | `apps/api`  | `http://localhost:3000`                          | Single explicit `http(s)` origin; no `*`, path, or credentials |
 | `CLOTHSY_BASE_URL`     | `apps/api`  | `https://api.clothsyai.fabricvton.com/api/v1`    | Absolute `http(s)` URL                                       |
-| `CLOTHSY_API_KEY`      | `apps/api`  | empty                                            | Optional; non-empty selects `"live"` mode, empty selects `"demo"` |
-| `CREDIT_BUDGET_CAP`    | `apps/api`  | `100`                                            | Integer > 0                                                  |
+| `CLOTHSY_API_KEY`      | `apps/api`  | empty                                            | Optional; non-empty selects `"live"` mode (real Clothsy calls), empty selects `"demo"` |
+| `CREDIT_BUDGET_CAP`    | `apps/api`  | `100`                                            | Integer > 0; maximum concurrent/unrefunded reservations      |
 | `NEXT_PUBLIC_API_URL`  | `apps/web`  | none (unset → page shows "Unreachable")          | Public base URL of `apps/api`                                |
 
 `apps/api` fails fast at startup if any value is invalid. Validation errors never include
 `CLOTHSY_API_KEY`, and the key is never logged.
 
-## API surface (M001.1)
+## API surface (M002.1)
+
+All responses set `Cache-Control: no-store`. CORS is locked to exactly `ALLOWED_ORIGIN`
+(methods `GET, POST, OPTIONS`; headers `Accept, Authorization, Content-Type`; credentials
+disabled). Requests from any other origin receive no `Access-Control-Allow-Origin` header.
 
 ### `GET /healthz`
 
-`200 OK`, `Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store`.
+Unchanged from M001.1: `200 OK`, `Content-Type: application/json; charset=utf-8`.
 
 ```json
 { "status": "ok", "service": "fitproof-api", "mode": "demo" }
@@ -143,23 +176,207 @@ See [`.env.example`](.env.example) for the documented template.
 `mode` is `"live"` only when `CLOTHSY_API_KEY` is non-empty (after trimming whitespace);
 otherwise it is `"demo"`.
 
-CORS is locked to exactly `ALLOWED_ORIGIN`. Requests from any other origin receive no
-`Access-Control-Allow-Origin` header. Credentials are disabled, and methods are limited
-to `GET, POST, OPTIONS`.
+### `POST /api/tryons/stream`
 
-The server sets `ReadHeaderTimeout: 5s`, `ReadTimeout: 10s`, `WriteTimeout: 15s`,
-`IdleTimeout: 60s`, and shuts down gracefully on `SIGINT`/`SIGTERM` with a 10s deadline.
+Accepts `multipart/form-data` and responds with a Server-Sent Events stream
+(`Content-Type: text/event-stream`, `Cache-Control: no-cache`, `Connection: keep-alive`,
+`X-Accel-Buffering: no`).
+
+#### Request fields
+
+| Field                 | Type            | Rules                                                                 |
+| --------------------- | --------------- | --------------------------------------------------------------------- |
+| `person_image`        | file (required) | JPEG or PNG, max **4 MB**, detected by magic bytes (`http.DetectContentType`) |
+| `garment_image`       | file (required) | JPEG or PNG, max **4 MB**, detected by magic bytes                    |
+| `garment_title`       | text (required) | Trimmed; **3–120 characters** (Unicode runes); plain text, no control characters |
+| `consent`             | text (required) | Must be exactly `"true"` (confirms the person is an adult who agreed) |
+| `client_preflight_ms` | text (optional) | Non-negative base-10 integer; client-side image-prep telemetry        |
+
+Hard limits: **4 MB per image**, **10 MB per request body**, 8 KB per text field. The body
+is streamed through `http.MaxBytesReader` (10 MB) and each part through `io.LimitReader`
+(4 MB + 1) before anything is buffered. Client-supplied filenames and part `Content-Type`
+headers are ignored for type checking; spoofed `.jpg`/`image/jpeg` files with non-JPEG/PNG
+bytes are rejected. Fields must be sent exactly once; unknown fields are rejected.
+
+#### Validation errors (before SSE starts)
+
+Any failure before the stream opens returns a typed JSON body with a `4xx` status:
+
+```json
+{ "error": "garment_title must be between 3 and 120 characters after trimming.", "code": "INVALID_TITLE" }
+```
+
+| HTTP | `code`                   | When                                                              |
+| ---- | ------------------------ | ----------------------------------------------------------------- |
+| 400  | `INVALID_MULTIPART`      | Body is not a valid multipart payload or contains no parts        |
+| 400  | `MISSING_FIELD`          | `person_image`, `garment_image`, or `garment_title` is absent     |
+| 400  | `INVALID_TITLE`          | Title fails length, UTF-8, or control-character rules             |
+| 400  | `CONSENT_REQUIRED`       | `consent` is missing or not exactly `"true"`                      |
+| 400  | `INVALID_PREFLIGHT`      | `client_preflight_ms` is not a non-negative integer               |
+| 400  | `DUPLICATE_FIELD`        | A field was sent more than once                                   |
+| 400  | `UNKNOWN_FIELD`          | A field other than the five documented ones was sent              |
+| 400  | `FIELD_TOO_LARGE`        | A text field exceeds 8 KB                                         |
+| 400  | `INVALID_IMAGE`          | An image field is not a file, is empty, or has no filename        |
+| 413  | `IMAGE_TOO_LARGE`        | One image exceeds 4 MB                                            |
+| 413  | `PAYLOAD_TOO_LARGE`      | The whole request body exceeds 10 MB                              |
+| 415  | `UNSUPPORTED_MEDIA_TYPE` | `Content-Type` is not `multipart/form-data`                       |
+| 415  | `UNSUPPORTED_IMAGE_TYPE` | Sniffed bytes are not JPEG or PNG                                 |
+
+Rejected requests never enter the pipeline: they consume no credit, touch no cache entry,
+and are not counted in `/api/stats`.
+
+#### SSE events
+
+Each event is a single `data: <json>\n\n` frame. Every event carries `stage`, `elapsed_ms`,
+and `message`. Stage order for a request that runs the full pipeline:
+
+```
+validated -> cache_check -> uploading -> queued -> polling (xN) -> complete
+```
+
+- A **cache hit** emits `validated -> cache_check -> complete` with `cache_hit: true`.
+- A **coalesced follower** (identical request already in flight) emits
+  `validated -> cache_check -> complete` with `credits_used: 0` and `cache_hit: false`.
+- The upstream **leader** streams the live progress stages as they happen.
+- Any failure after the stream opens ends with a single `error` event (no `complete`).
+
+Progress event (`uploading` shown; `validated`, `cache_check`, `queued`, `polling` have the
+same three fields):
+
+```json
+{ "stage": "uploading", "elapsed_ms": 214, "message": "Uploading person and garment images to Clothsy." }
+```
+
+Terminal `complete` event:
+
+```json
+{
+  "stage": "complete",
+  "elapsed_ms": 4380,
+  "message": "Try-on completed.",
+  "result_url": "https://.../result.jpg",
+  "is_demo": false,
+  "cache_hit": false,
+  "credits_used": 1,
+  "credits_remaining": 99,
+  "timings_ms": { "total": 4380, "upload": 612, "generation": 3710, "client_preflight": 120 }
+}
+```
+
+- `timings_ms.client_preflight` is present only when the request supplied
+  `client_preflight_ms`; `upload` is 0 for cache hits and `generation` is 0 for cache hits.
+- In **demo mode**, `is_demo` is `true`, `result_url` is `""` (no fake live result is ever
+  claimed), and the message says the run was simulated. `timings_ms.upload` and
+  `timings_ms.generation` reflect the short simulated delays.
+- `result_url` is only ever populated with an absolute `http(s)` URL returned by Clothsy
+  (valid for 24 hours upstream).
+
+Terminal `error` event:
+
+```json
+{
+  "stage": "error",
+  "elapsed_ms": 92,
+  "message": "Credit budget exhausted (mode: demo): all 1 credits are in use. Try again later or raise CREDIT_BUDGET_CAP.",
+  "code": "CREDIT_BUDGET_EXHAUSTED",
+  "mode": "demo",
+  "credits_used": 0,
+  "credits_remaining": 0
+}
+```
+
+`mode` is present only on `CREDIT_BUDGET_EXHAUSTED`; on every error `credits_used` is `0`
+(any reservation is refunded before the event is built).
+
+| SSE `code`                                                                            | Meaning                                                                                   |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `CREDIT_BUDGET_EXHAUSTED`                                                             | All `CREDIT_BUDGET_CAP` credits are reserved. Carries `mode` (`"demo"` or `"live"`) and a hint in `message` |
+| `REQUEST_CANCELLED`                                                                   | The shared upstream run was cancelled before finishing (credit refunded)                  |
+| `INTERNAL_ERROR`                                                                      | Unexpected server-side failure (credit refunded)                                          |
+| `TRYON_FAILED` / `TRYON_TIMEOUT`                                                      | Clothsy reported `status: "failed"`, or polling exceeded 60 seconds (credit refunded)     |
+| `INVALID_API_KEY`, `INSUFFICIENT_CREDITS`, `RATE_LIMITED`, `UNAVAILABLE`, `NOT_FOUND`, `IMAGE_TOO_LARGE`, `UNSUPPORTED_IMAGE`, `PERSON_PHOTO_REJECTED`, `IMAGE_REJECTED`, `GARMENT_REJECTED`, ... | Clothsy's own stable error code, passed through with a sanitized message (credit refunded) |
+| `UPSTREAM_UNREACHABLE`, `UPSTREAM_TIMEOUT`, `UPSTREAM_BAD_RESPONSE`, `UPSTREAM_ERROR` | Clothsy could not be reached, timed out, or returned an unexpected/invalid response (credit refunded) |
+
+Upstream error messages are redacted (the API key is replaced with `[redacted]`), stripped
+of control characters, and length-bounded before they reach an SSE event.
+
+#### Pipeline semantics
+
+1. **Validation** (above) runs first; failures return JSON 4xx.
+2. **Cache lookup** by SHA-256:
+   `sha256(personBytes + "|" + garmentBytes + "|" + strings.ToLower(strings.TrimSpace(title)))`,
+   hex-encoded. The in-memory cache stores metadata only (`result_url`, `is_demo`,
+   timestamp) — never image bytes — with a 30-minute TTL and at most 512 entries.
+   A hit emits `cache_hit: true`, `credits_used: 0`, and works even when the credit budget
+   is exhausted.
+3. **Singleflight**: identical concurrent misses share one execution
+   (`golang.org/x/sync/singleflight` keyed by the cache key). One upstream run, one credit.
+   The leader re-checks the cache immediately before reserving a credit.
+4. **Credit guard**: one credit is reserved atomically before any billable work; it is
+   refunded automatically on upstream failure, timeout, or cancellation, and kept only
+   when the run succeeds. Successful results store metadata in the cache (unless demo).
+5. **Live mode** (`CLOTHSY_API_KEY` non-empty) talks to Clothsy server-side only, with
+   `Authorization: Bearer <key>`:
+   - `POST {CLOTHSY_BASE_URL}/images` — multipart field `file` for each image (201 → image id)
+   - `POST {CLOTHSY_BASE_URL}/tryons` — JSON `{personImageId, garmentImageId, title, consent: true}`
+     with a per-run `Idempotency-Key` (202 → try-on id)
+   - `GET {CLOTHSY_BASE_URL}/tryons/{id}` — polled every **2 seconds**, up to **60 seconds**,
+     until `status` is `success` (with `resultUrl`) or `failed`
+   The API key is sent only in the `Authorization` header. It is never logged, never
+   included in errors or SSE payloads, and image bytes are never logged.
+6. **Demo mode** (`CLOTHSY_API_KEY` empty) runs the exact same validation, hashing, cache,
+   singleflight, credit, and SSE stages with short simulated delays (≈180 ms upload,
+   ≈120 ms queue, ≈350 ms poll) and never contacts Clothsy. Completed events always carry
+   `is_demo: true` and an empty `result_url`.
+7. **Cancellation**: client disconnects (`r.Context().Done()`) cancel the shared run,
+   refund the reserved credit, and stop polling. SSE responses extend their own write
+   deadline to 3 minutes; the per-request `ReadTimeout` is 30 seconds to allow slow
+   multipart uploads.
+
+### `GET /api/stats`
+
+`200 OK`, `Content-Type: application/json; charset=utf-8`. Values are live, in-memory
+aggregates for the current process; there is no persistence across restarts.
+
+```json
+{
+  "total_requests": 12,
+  "cache_hits": 5,
+  "live_runs": 4,
+  "demo_runs": 3,
+  "credits_used": 7,
+  "credits_remaining": 93,
+  "avg_total_ms": 1840.2,
+  "avg_upload_ms": 410.5,
+  "avg_generation_ms": 1290.4,
+  "avg_client_preflight_ms": 96.3,
+  "mode": "live"
+}
+```
+
+| Field                     | Meaning                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------- |
+| `total_requests`          | Validated stream requests processed (cache hits, coalesced callers, runs, and failures)    |
+| `cache_hits`              | Requests answered from the result cache                                                     |
+| `live_runs` / `demo_runs` | Successful non-cached executions by mode (one per run, not per coalesced caller)            |
+| `credits_used`            | Credits currently held / spent against the budget (reserved minus refunded)                 |
+| `credits_remaining`       | `CREDIT_BUDGET_CAP - credits_used`                                                          |
+| `avg_total_ms`            | Mean end-to-end latency of validated requests, rounded to one decimal                       |
+| `avg_upload_ms`           | Mean upload phase duration for successful executed runs, rounded to one decimal             |
+| `avg_generation_ms`       | Mean queued + polling phase duration for successful executed runs, rounded to one decimal   |
+| `avg_client_preflight_ms` | Mean of supplied `client_preflight_ms` values, rounded to one decimal (extra telemetry)     |
+| `mode`                    | `"live"` or `"demo"`                                                                        |
 
 ## Architecture boundaries
 
 - **`apps/web` is a presentation shell only.** It may call `apps/api` over HTTP and read
   `NEXT_PUBLIC_*` values. It must never hold or reference `CLOTHSY_API_KEY` or call
   Clothsy directly.
-- **`apps/api` owns all third-party integrations and secrets.** Clothsy requests
-  (M002+), the credit budget cap, and any server-side state live here. The browser never
-  talks to Clothsy.
-- **No business logic yet.** M001.1 ships only configuration, CORS, and `/healthz`.
-  No Clothsy client, Redis caching, database/ORM, auth library, or try-on UI is present.
+- **`apps/api` owns all third-party integrations and secrets.** Clothsy requests, the
+  credit budget cap, cache, singleflight, and telemetry live here. The browser never talks
+  to Clothsy.
+- **Server state is process-local for M002.1.** Cache, singleflight, credit guard, and
+  stats are in-memory. Redis, a database, auth, and rate limiting are not present yet.
 - **CORS is an explicit allowlist of one origin**, configured per environment
   (`http://localhost:3000` locally, the Vercel production URL in production).
 
@@ -170,7 +387,7 @@ The server sets `ReadHeaderTimeout: 5s`, `ReadTimeout: 10s`, `WriteTimeout: 15s`
 The repository root contains `render.yaml`. In Render, create a **Blueprint** from this
 repo, or create a Web Service manually with:
 
-- Runtime: Go, Plan: Free
+- Runtime: Go, Plan: Free (Render reads `apps/api/go.mod`; Go 1.26+ is required)
 - Root Directory: `apps/api`
 - Build Command: `go build -o bin/api .`
 - Start Command: `./bin/api`
@@ -178,6 +395,11 @@ repo, or create a Web Service manually with:
 - Environment variables: `ALLOWED_ORIGIN` (your Vercel URL), `CLOTHSY_API_KEY`
   (leave unset for demo mode), optionally `CLOTHSY_BASE_URL` and `CREDIT_BUDGET_CAP`.
   Do not set `PORT`; Render injects it.
+
+Operational notes for Render Free: instances restart and sleep, which resets the in-memory
+cache, stats, and credit usage. Run a single instance if cache hits, singleflight, and the
+credit cap should be shared across all users; multi-instance deployments would need Redis
+for cache/credits and a shared idempotency strategy.
 
 ### Web → Vercel (Hobby)
 
@@ -192,16 +414,30 @@ repo, or create a Web Service manually with:
 ## Security notes
 
 - `CLOTHSY_API_KEY` is server-only: it is read only in `apps/api`, has no `NEXT_PUBLIC_`
-  counterpart, and is never logged, returned by `/healthz`, or included in errors.
-- `.gitignore` ignores `.env` and `.env.*` except `.env.example`.
-- `.env.example` holds placeholders only. Never commit real credentials.
+  counterpart, and is never logged, returned by `/healthz` or `/api/stats`, or included in
+  JSON/SSE errors. The Clothsy client redacts it from upstream messages and never logs.
+- Image bytes are validated in memory, sent only to Clothsy in live mode, and never
+  logged or stored in the cache.
+- Uploads are size-bounded before buffering (4 MB per image, 10 MB per request) and
+  content-sniffed; client filenames and MIME headers are not trusted.
+- `result_url` values are accepted only as absolute `http(s)` URLs with a host.
+- `.gitignore` ignores `.env` and `.env.*` except `.env.example`. Never commit real
+  credentials.
 - CORS uses one explicit origin with `AllowCredentials: false`; `*` is rejected by config
   validation.
 
-## Scope of M001.1
+## Scope of M002.1
 
-Included: monorepo scaffold, Git baseline, `/healthz`, env validation, CORS lockdown,
-web boot shell with live connectivity status, Render Blueprint, docs, tests.
+Included: strict multipart validation, SHA-256 cache abstraction + in-memory cache,
+singleflight coalescing, atomic credit guard with refunds, Clothsy REST client
+(upload, create, poll with typed errors and cancellation), demo-mode fallback, SSE
+`POST /api/tryons/stream`, `GET /api/stats`, unit/integration tests, docs.
 
-Not included (later milestones): Clothsy API client, credit metering/budget enforcement,
-Redis caching, try-on UI, auth, persistence.
+Not included yet: try-on UI in `apps/web`, Redis/distributed cache, database persistence,
+authentication/authorization, request rate limiting, OCR/face checks, multi-instance
+credit accounting, or background retry queues.
+
+Known limitations: server state is per-process; a live try-on that times out after 60s is
+refunded in the local budget even though Clothsy may still finish it and charge the
+upstream account; when the upstream leader disconnects, coalesced followers receive
+`REQUEST_CANCELLED`.
