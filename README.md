@@ -7,8 +7,10 @@ singleflight request coalescing, an atomic credit budget guard, a server-side Cl
 REST client with an honest demo-mode fallback, an SSE progress stream at
 `POST /api/tryons/stream`, and in-memory telemetry at `GET /api/stats`.
 
-`apps/web` is still the M001.1 presentation shell (health badge only) and was not
-changed in this milestone.
+M003.1 turns `apps/web` into the **web studio**: client-side image pre-flight
+(resize, re-encode, EXIF strip), guided garment title builder, 18+ consent gate, live SSE
+pipeline timeline, before/after result slider, honest demo-mode result card, and the
+`/api/stats` telemetry strip.
 
 ## Repository layout
 
@@ -124,8 +126,13 @@ npm run dev
 
 Open http://localhost:3000. The status badge pings `GET ${NEXT_PUBLIC_API_URL}/healthz`
 on page load and shows **Connected (demo)**, **Connected (live)**, or **Unreachable**.
-`NEXT_PUBLIC_API_URL` is inlined at build time, so restart `npm run dev` (or rebuild)
-after changing it.
+Both photos are optimized in the browser before upload (JPEG/PNG only, longest edge
+1536px, re-encoded through a canvas to strip EXIF and stay under 4 MB). Add a garment
+title, confirm the 18+ consent checkbox, and generate: pipeline stages stream in live,
+and in demo mode the result card explains that no live AI image was produced (no image or
+URL is fabricated). Clicking Generate again on unchanged inputs exercises the server cache
+(0 credits on a hit). `NEXT_PUBLIC_API_URL` is inlined at build time, so restart
+`npm run dev` (or rebuild) after changing it.
 
 ### Checks
 
@@ -369,9 +376,10 @@ aggregates for the current process; there is no persistence across restarts.
 
 ## Architecture boundaries
 
-- **`apps/web` is a presentation shell only.** It may call `apps/api` over HTTP and read
+- **`apps/web` is a presentation client only.** It may call `apps/api` over HTTP and read
   `NEXT_PUBLIC_*` values. It must never hold or reference `CLOTHSY_API_KEY` or call
-  Clothsy directly.
+  Clothsy directly. Client-side pre-flight validation is UX only; `apps/api` re-validates
+  everything.
 - **`apps/api` owns all third-party integrations and secrets.** Clothsy requests, the
   credit budget cap, cache, singleflight, and telemetry live here. The browser never talks
   to Clothsy.
@@ -433,7 +441,7 @@ singleflight coalescing, atomic credit guard with refunds, Clothsy REST client
 (upload, create, poll with typed errors and cancellation), demo-mode fallback, SSE
 `POST /api/tryons/stream`, `GET /api/stats`, unit/integration tests, docs.
 
-Not included yet: try-on UI in `apps/web`, Redis/distributed cache, database persistence,
+Not included yet: Redis/distributed cache, database persistence,
 authentication/authorization, request rate limiting, OCR/face checks, multi-instance
 credit accounting, or background retry queues.
 

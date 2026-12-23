@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-type HealthPayload = {
-  status: "ok";
-  service: "fitproof-api";
-  mode: "demo" | "live";
-};
+import {
+  API_BASE_URL,
+  apiUrl,
+  isHealthPayload,
+  type HealthPayload,
+} from "@/lib/api";
 
 type ConnectionState =
   | { kind: "checking" }
@@ -14,24 +14,6 @@ type ConnectionState =
   | { kind: "unreachable"; reason: string };
 
 const REQUEST_TIMEOUT_MS = 5000;
-
-// NEXT_PUBLIC_* values are inlined at build time. Only the public API base URL
-// belongs here — server-side secrets must never be referenced in apps/web.
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "")
-  .trim()
-  .replace(/\/+$/, "");
-
-function isHealthPayload(value: unknown): value is HealthPayload {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const record = value as Record<string, unknown>;
-  return (
-    record.status === "ok" &&
-    record.service === "fitproof-api" &&
-    (record.mode === "demo" || record.mode === "live")
-  );
-}
 
 function initialReason(): string | null {
   return API_BASE_URL
@@ -58,7 +40,7 @@ export function BackendStatus() {
 
     async function ping(): Promise<void> {
       try {
-        const response = await fetch(`${API_BASE_URL}/healthz`, {
+        const response = await fetch(apiUrl("/healthz"), {
           method: "GET",
           headers: { Accept: "application/json" },
           cache: "no-store",
@@ -105,39 +87,34 @@ export function BackendStatus() {
   const badge =
     state.kind === "connected"
       ? {
-          label: `Connected (${state.mode})`,
+          label: `Connected · ${state.mode}`,
           className:
-            "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+            "border-emerald-400/35 bg-emerald-400/10 text-emerald-300",
           dotClassName: "bg-emerald-400",
         }
       : state.kind === "unreachable"
         ? {
             label: "Unreachable",
-            className: "border-red-500/30 bg-red-500/10 text-red-300",
-            dotClassName: "bg-red-400",
+            className: "border-coral/45 bg-coral/10 text-coral",
+            dotClassName: "bg-coral",
           }
         : {
             label: "Checking…",
-            className: "border-zinc-700 bg-zinc-800/60 text-zinc-300",
-            dotClassName: "animate-pulse bg-zinc-400",
+            className: "border-paper/20 bg-paper/[0.05] text-paper/65",
+            dotClassName: "animate-pulse bg-paper/50",
           };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-medium text-zinc-200">
-            Backend connectivity
-          </h2>
-          <p className="mt-1 break-all text-xs text-zinc-500">
-            GET {API_BASE_URL ? `${API_BASE_URL}/healthz` : "/healthz"}
-          </p>
-        </div>
-
+    <div className="flex flex-col items-start gap-1.5 sm:items-end">
+      <div className="flex items-center gap-2.5">
+        <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-paper/40">
+          API
+        </span>
         <span
           role="status"
           aria-live="polite"
-          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${badge.className}`}
+          title={API_BASE_URL ? `GET ${apiUrl("/healthz")}` : undefined}
+          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-[10px] uppercase tracking-[0.14em] ${badge.className}`}
         >
           <span
             aria-hidden="true"
@@ -146,12 +123,16 @@ export function BackendStatus() {
           {badge.label}
         </span>
       </div>
-
-      {state.kind === "unreachable" && (
-        <p className="text-sm leading-6 text-zinc-400">
+      {state.kind === "unreachable" ? (
+        <p className="max-w-xs text-xs leading-5 text-coral/90 sm:text-right">
           {state.reason} Start the API (default{" "}
-          <code className="font-mono text-zinc-300">http://localhost:8080</code>
-          ) and make sure it allows this site&apos;s origin.
+          <code className="font-mono text-paper/70">http://localhost:8080</code>)
+          and make sure <code className="font-mono text-paper/70">ALLOWED_ORIGIN</code>{" "}
+          allows this site.
+        </p>
+      ) : (
+        <p className="hidden font-mono text-[10px] tracking-[0.08em] text-paper/30 sm:block">
+          GET /healthz
         </p>
       )}
     </div>
