@@ -38,6 +38,11 @@ summary::-webkit-details-marker {
   display: none;
 }
 
+/* Allow table cells to wrap long words so tables don't overflow their containers. */
+table td, table th {
+  overflow-wrap: anywhere;
+}
+
 /* ========================================================================
    Motion & reduced-motion polish (M015.1)
    - Only opacity + transform are animated (GPU-friendly, no layout thrash).

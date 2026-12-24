@@ -39,6 +39,11 @@ const SHORTCUT_ROWS: ShortcutRow[] = [
     note: "Ignored while typing in a field · demo/live cache stats require completed runs",
     description: "Open the editorial showcase presentation of the last completed run.",
   },
+  {
+    keys: ["N"],
+    note: "Ignored while typing in a field · only inside Showcase Mode",
+    description: "Toggle presenter notes during the showcase presentation.",
+  },
 ];
 
 const FOCUSABLE_SELECTOR =

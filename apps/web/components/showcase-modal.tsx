@@ -33,7 +33,27 @@ type ShowcaseModalProps = {
   lookbook: ResultLookbookInfo | null;
   /** Completed-run history, used for session P50/P95 and pre-flight savings. */
   history: RunHistoryEntry[];
+  /** Optional historical run (from the lookbook grid) to present instead of the live run. */
+  historicalEntry?: RunHistoryEntry | null;
 };
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  if (target.isContentEditable) {
+    return true;
+  }
+  const tag = target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+    return true;
+  }
+  return (
+    target.closest(
+      'input, textarea, select, [contenteditable="true"], [contenteditable=""]',
+    ) !== null
+  );
+}
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -47,14 +67,17 @@ export function ShowcaseModal({
   completedAt,
   lookbook,
   history,
+  historicalEntry = null,
 }: ShowcaseModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const saveButtonRef = useRef<HTMLButtonElement>(null);
   const printButtonRef = useRef<HTMLButtonElement>(null);
+  const notesButtonRef = useRef<HTMLButtonElement>(null);
   const [saveBusy, setSaveBusy] = useState(false);
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
   const [printing, setPrinting] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
 
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
@@ -89,6 +112,15 @@ export function ShowcaseModal({
         event.preventDefault();
         event.stopPropagation();
         onClose();
+        return;
+      }
+      if (event.key === "n" || event.key === "N") {
+        // Toggle presenter notes; ignored while typing in a field.
+        if (isEditableTarget(event.target)) {
+          return;
+        }
+        event.preventDefault();
+        setNotesOpen((previous) => !previous);
         return;
       }
       if (event.key !== "Tab") {
@@ -127,17 +159,57 @@ export function ShowcaseModal({
     };
   }, [open, onClose]);
 
+  // A historical entry (from the lookbook grid) overrides the live run so the
+  // showcase can present any completed outfit from session history.
+  const effectiveResult =
+    historicalEntry !== null
+      ? {
+          stage: "complete" as const,
+          elapsed_ms: historicalEntry.timingsMs.total,
+          message: "Historical run",
+          result_url: historicalEntry.resultUrl,
+          is_demo: historicalEntry.mode === "demo",
+          cache_hit: historicalEntry.cacheHit,
+          credits_used: historicalEntry.creditsUsed,
+          timings_ms: {
+            total: historicalEntry.timingsMs.total,
+            upload: historicalEntry.timingsMs.upload,
+            generation: historicalEntry.timingsMs.generation,
+          },
+        }
+      : result;
+  const effectiveGarmentTitle =
+    historicalEntry !== null ? historicalEntry.garmentTitle : garmentTitle;
+  const effectiveCompletedAt =
+    historicalEntry !== null ? historicalEntry.timestamp : completedAt;
+  const effectiveLookbook =
+    historicalEntry !== null
+      ? {
+          garmentTitle: historicalEntry.garmentTitle,
+          preflightSavings: historicalEntry.preflightSavings,
+        }
+      : lookbook;
+
   const hasCompleteRun =
-    result !== null && result.stage === "complete";
-  const liveUrl = hasCompleteRun ? safeHttpUrl(result.result_url) : null;
-  const isLiveImage = hasCompleteRun && !result.is_demo && liveUrl !== null;
+    effectiveResult !== null && effectiveResult.stage === "complete";
+  const liveUrl = hasCompleteRun
+    ? safeHttpUrl(effectiveResult.result_url)
+    : null;
+  const isLiveImage =
+    hasCompleteRun && !effectiveResult.is_demo && liveUrl !== null;
 
   const mode = hasCompleteRun
-    ? (result.cache_hit ? "cache_hit" : (result.is_demo ? "demo" : "live"))
+    ? (
+        effectiveResult.cache_hit
+          ? "cache_hit"
+          : effectiveResult.is_demo
+            ? "demo"
+            : "live"
+      )
     : null;
   const modeLabel = mode === null ? "—" : SHOWCASE_SOURCE_LABELS[mode];
 
-  const quality = scoreTitleQuality(garmentTitle);
+  const quality = scoreTitleQuality(effectiveGarmentTitle);
   const metrics = deriveSessionMetrics(history);
 
   async function handleSaveCard(): Promise<void> {
@@ -148,16 +220,20 @@ export function ShowcaseModal({
     setSaveStatus(null);
     try {
       const exportTimestamp =
-        completedAt !== null && completedAt > 0 ? completedAt : Date.now();
+        effectiveCompletedAt !== null && effectiveCompletedAt > 0
+          ? effectiveCompletedAt
+          : Date.now();
       const outcome = await saveLookbookCardPng({
-        garmentTitle: lookbook?.garmentTitle ?? garmentTitle,
-        isDemo: result!.is_demo,
-        cacheHit: result!.cache_hit,
-        totalLatencyMs: result!.timings_ms.total,
-        preflightSavings: lookbook?.preflightSavings ?? null,
+        garmentTitle: effectiveLookbook?.garmentTitle ?? effectiveGarmentTitle,
+        isDemo: effectiveResult!.is_demo,
+        cacheHit: effectiveResult!.cache_hit,
+        totalLatencyMs: effectiveResult!.timings_ms.total,
+        preflightSavings: effectiveLookbook?.preflightSavings ?? null,
         timestamp: exportTimestamp,
         resultImageUrl:
-          result!.is_demo ? null : (safeHttpUrl(result!.result_url) ?? null),
+          effectiveResult!.is_demo
+            ? null
+            : (safeHttpUrl(effectiveResult!.result_url) ?? null),
       });
       const detail = outcome.imageIncluded
         ? "result image included"
@@ -300,10 +376,27 @@ export function ShowcaseModal({
                 >
                   Print
                 </button>
+                <button
+                  ref={notesButtonRef}
+                  type="button"
+                  onClick={() => setNotesOpen((previous) => !previous)}
+                  aria-pressed={notesOpen}
+                  aria-label="Toggle presenter notes"
+                  className={classNames(
+                    "inline-flex h-9 items-center rounded-sm border border-paper/20 px-3 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid showcase-no-print",
+                    notesOpen
+                      ? "border-acid/60 bg-acid/10 text-acid"
+                      : "border-paper/20 text-paper/70 hover:border-acid hover:text-acid",
+                  )}
+                >
+                  {notesOpen ? "Hide notes" : "Notes"}
+                </button>
               </div>
 
               <h3 className="font-display text-lg leading-snug text-paper sm:text-xl mb-2">
-                {garmentTitle.length > 0 ? garmentTitle : "Untitled try-on"}
+                {effectiveGarmentTitle.length > 0
+                  ? effectiveGarmentTitle
+                  : "Untitled try-on"}
               </h3>
 
               {/* Title quality score + 4-pill breakdown */}
@@ -376,7 +469,7 @@ export function ShowcaseModal({
                     </>
                   ) : (
                     <div className="flex h-48 items-center justify-center rounded-md border border-paper/10 bg-ink/20 text-paper/40 text-sm font-mono">
-                      {result.is_demo
+                      {effectiveResult.is_demo
                         ? "No live AI image in demo mode."
                         : "Completed without a usable result image."}
                     </div>
@@ -384,8 +477,8 @@ export function ShowcaseModal({
                 </div>
                 <div>
                   <LatencyWaterfall
-                    timings={result.timings_ms}
-                    cacheHit={result.cache_hit}
+                    timings={effectiveResult.timings_ms}
+                    cacheHit={effectiveResult.cache_hit}
                     title="Pipeline latency waterfall"
                     className="mb-4"
                   />
@@ -457,6 +550,46 @@ export function ShowcaseModal({
                   {saveStatus}
                 </p>
               ) : null}
+
+              {/* Presenter notes cue card */}
+              {notesOpen && (
+                <div
+                  className="mt-6 rounded-lg border border-paper/12 bg-ink/30 p-4 sm:p-5"
+                >
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-acid">
+                      Presenter notes
+                    </p>
+                    <span
+                      className="font-mono text-[9px] uppercase tracking-[0.14em] text-paper/40"
+                    >
+                      {notesOpen ? "Hide (N)" : "Show (N)"}
+                    </span>
+                  </div>
+                  <p className="text-sm leading-6 text-paper/70">
+                    {!hasCompleteRun ? (
+                      <>
+                        No run to present yet. Load a sample pair, tick 18+
+                        consent, then generate. Once a run completes, open this
+                        view to present the result as an editorial tear-sheet.
+                      </>
+                    ) : mode === "cache_hit" ? (
+                      <>
+                        Cache hit recorded — this outfit was served from the
+                        SHA-256 cache for 0 credits. Highlight the cache speedup
+                        and credits saved to the judge.
+                      </>
+                    ) : (
+                      <>
+                        Cold run complete — photos were pre-flighted (EXIF
+                        stripped, resized, under 4 MB), the server pipeline was
+                        timed, and pre-flight savings were applied. Highlight
+                        the end-to-end latency and honest demo/live state.
+                      </>
+                    )}
+                  </p>
+                </div>
+              )}
             </>
           )}
         </div>

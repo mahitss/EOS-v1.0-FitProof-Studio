@@ -13,6 +13,8 @@ import { RunHistory, type BenchmarkControl } from "@/components/run-history";
 import { ShortcutsModal } from "@/components/shortcuts-modal";
 import { ShowcaseModal } from "@/components/showcase-modal";
 import { ArchitectureFlow } from "@/components/architecture-flow";
+import { LookbookGrid } from "@/components/lookbook-grid";
+import { CacheLedger } from "@/components/cache-ledger";
 import {
   SAMPLE_PAIRS,
   SampleGallery,
@@ -31,6 +33,7 @@ import {
   saveRunHistory,
   type RunHistoryEntry,
 } from "@/lib/history";
+import { optimizeImage } from "@/lib/preflight";
 import type { PreflightResult } from "@/lib/preflight";
 import type { RunFailure, RunState, RunStatus } from "@/lib/run";
 import type { ApiMode } from "@/lib/types";
@@ -134,6 +137,14 @@ export default function Home() {
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
   const [showcaseOpen, setShowcaseOpen] = useState(false);
   const closeShowcase = useCallback(() => setShowcaseOpen(false), []);
+  const [showcaseEntry, setShowcaseEntry] = useState<RunHistoryEntry | null>(
+    null,
+  );
+
+  function handleOpenShowcase(entry: RunHistoryEntry): void {
+    setShowcaseEntry(entry);
+    setShowcaseOpen(true);
+  }
   const [walkthroughDismissed, setWalkthroughDismissed] = useState(false);
   // Bumped on Reset studio to remount the upload cards, sample gallery and
   // title builder so their internal state (errors, pending preflight, direct
@@ -587,6 +598,65 @@ export default function Home() {
       title: titleCheck.title,
       consent,
     });
+  }
+
+  async function fetchSampleBlob(
+    src: string,
+    fileName: string,
+  ): Promise<File> {
+    const response = await fetch(src, { cache: "no-store" });
+    if (!response.ok) {
+      throw new Error(`Sample asset request failed with HTTP ${response.status}.`);
+    }
+    const blob = await response.blob();
+    const type = blob.type.startsWith("image/") ? blob.type : "image/png";
+    return new File([blob], fileName, { type });
+  }
+
+  /**
+   * Runs every sample pair sequentially in demo mode. Guarded on demo mode
+   * and manual 18+ consent (React state + defense-in-depth DOM check), just
+   * like the 3-pass benchmark. Never spends live credits.
+   */
+  async function runAllSamples(): Promise<void> {
+    if (backendModeRef.current !== "demo") {
+      return;
+    }
+    if (!consentRef.current || !consentCheckboxChecked()) {
+      return;
+    }
+    for (const sample of SAMPLE_PAIRS) {
+      try {
+        const [personFile, garmentFile] = await Promise.all([
+          fetchSampleBlob(sample.personSrc, sample.personFileName),
+          fetchSampleBlob(sample.garmentSrc, sample.garmentFileName),
+        ]);
+        const [personResult, garmentResult] = await Promise.all([
+          optimizeImage(personFile),
+          optimizeImage(garmentFile),
+        ]);
+        handleSampleReady({
+          person: personResult,
+          garment: garmentResult,
+          presetId: sample.presetId,
+          sampleId: sample.id,
+        });
+        // handleSampleReady clears 18+ consent (handlePersonChange), but
+        // run-all-3 must run every sample without re-ticking. Re-establish
+        // consent and let React re-render so runTryOnRef.current() returns a
+        // runTryOn that closes over this sample's person/garment/title and
+        // consent=true.
+        setConsent(true);
+        await new Promise((resolve) => window.setTimeout(resolve, 500));
+        // Use the ref so we always call the latest runTryOn (with fresh
+        // canGenerate) after handleSampleReady re-renders the studio.
+        await runTryOnRef.current();
+        // Longer settle so each run registers in history before the next sample.
+        await new Promise((resolve) => window.setTimeout(resolve, 1200));
+      } catch {
+        // Continue to the next sample even if one fails.
+      }
+    }
   }
 
   function consentCheckboxChecked(): boolean {
@@ -1097,6 +1167,35 @@ export default function Home() {
             />
           </Panel>
         </section>
+
+        <section className="mx-auto max-w-7xl px-5 pb-20 sm:px-8">
+          <Panel>
+            <PanelHeading
+              index="06 / Lookbook"
+              title="Multi-outfit lookbook grid"
+              description="Completed runs grouped by garment title, with quality score, best latency, cache hits and pre-flight savings. Open any outfit in Showcase Mode."
+            />
+            <LookbookGrid
+              runs={history}
+              backendMode={backendMode}
+              consent={consent}
+              consentCheckboxChecked={consentCheckboxChecked}
+              onRunAllSamples={runAllSamples}
+              onOpenShowcase={handleOpenShowcase}
+            />
+          </Panel>
+        </section>
+
+        <section className="mx-auto max-w-7xl px-5 pb-20 sm:px-8">
+          <Panel>
+            <PanelHeading
+              index="07 / Cache ledger"
+              title="Session cache ledger"
+              description="Cache hits and estimated savings grouped by garment, derived strictly from recorded session history."
+            />
+            <CacheLedger runs={history} />
+          </Panel>
+        </section>
       </main>
 
       <footer className="border-t border-paper/10">
@@ -1118,7 +1217,7 @@ export default function Home() {
               </button>
             ) : null}
             <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-              M014.1 · Lookbook &amp; walkthrough
+              M016.1 · Lookbook grid &amp; cache ledger
             </p>
           </div>
         </div>
@@ -1132,6 +1231,7 @@ export default function Home() {
         completedAt={resultCompletedAt}
         lookbook={lookbookInfo}
         history={history}
+        historicalEntry={showcaseEntry}
       />
       <ShortcutsModal open={shortcutsOpen} onClose={closeShortcuts} />
     </div>
