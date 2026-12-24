@@ -792,6 +792,45 @@ All dynamic values are escaped (`escapeHtml`) and every result URL passes `safeH
   aborting them, StatCell values wrap safely on narrow screens, and upload drop zones show
   a clear focus-within ring.
 
+## Visual telemetry (M012.1)
+
+### Pipeline latency waterfall
+
+- `LatencyWaterfall` is a zero-dependency, pure CSS horizontal stacked bar (no chart
+  libraries) rendered from the exact recorded `timings_ms` values: Pre-flight
+  (`client_preflight`, client clock), Upload, Generation, and Total (server clock).
+  It appears in the active result panel and as two side-by-side charts (Run A / Run B)
+  in the Run History A/B comparison drawer.
+- Because pre-flight is measured on the client clock and `total` is server elapsed time
+  (it may be smaller than `client_preflight` or include validation/cache-check overhead),
+  Pre-flight and server time are drawn as separate rows sharing one time axis scaled to the
+  largest recorded duration. The server row stacks Upload + Generation + any remaining
+  server overhead so its segments always sum to the recorded total.
+- Missing pre-flight renders `n/a` with no bar. A 0 ms cache hit (Upload 0, Generation 0,
+  Total 0) renders empty server bars and an explicit "0 ms cache hit" note — the shared
+  scale never divides by zero, so no `NaN`/`Infinity` can appear.
+
+### Keyboard shortcuts dialog
+
+- A subtle `?` button in the header (and pressing `?` anywhere outside a form field)
+  opens an accessible shortcuts dialog (`role="dialog"`, `aria-modal`, labelled title)
+  listing: `Ctrl/Cmd + Enter` to run a valid try-on with 18+ consent checked, `←`/`→`
+  (Shift for ±10%, Home/End) on the comparison slider, `Escape` to close the A/B drawer
+  or dialog, and `?` to toggle the dialog.
+- Opening moves focus to the Close button and traps Tab/Shift+Tab inside the dialog;
+  closing (Escape, backdrop click, Close, or `?`) restores focus to the previous trigger.
+  The `?` shortcut is ignored while typing in an input, textarea, select, or
+  contenteditable field.
+
+### Copy Judge Summary
+
+- **Copy summary** sits beside Export JSON / Markdown / HTML in Run History and writes a
+  concise Markdown table of session metrics to the clipboard via
+  `navigator.clipboard.writeText`: runs, cold runs, cache hits, P50/P95 total latency
+  (nearest-rank), cache speedup, credits saved, and pre-flight byte savings. It flashes
+  `Copied ✓` for 2 seconds, or reports **Copy failed** honestly if the Clipboard API is
+  unavailable. Unmeasurable values stay `n/a`; no secrets or image bytes are included.
+
 ## Security notes
 
 - `CLOTHSY_API_KEY` is server-only: it is read only in `apps/api`, has no `NEXT_PUBLIC_`
