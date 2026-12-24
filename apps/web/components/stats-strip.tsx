@@ -40,6 +40,7 @@ export function StatsStrip({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [manualBusy, setManualBusy] = useState(false);
+  const [slow, setSlow] = useState(false);
   const [tick, setTick] = useState(0);
   const requestIdRef = useRef(0);
   const activeControllersRef = useRef<Set<AbortController>>(new Set());
@@ -61,6 +62,13 @@ export function StatsStrip({
     const controller = new AbortController();
     const activeControllers = activeControllersRef.current;
     activeControllers.add(controller);
+    // Cold-start honesty: if the stats request is still pending after 2.5 s,
+    // surface a waking indicator instead of looking hung on placeholder dots.
+    const slowTimer = window.setTimeout(() => {
+      if (requestIdRef.current === requestId) {
+        setSlow(true);
+      }
+    }, 2500);
 
     async function load(): Promise<void> {
       try {
@@ -70,6 +78,7 @@ export function StatsStrip({
         }
         setData(stats);
         setError(null);
+        setSlow(false);
         onModeChange?.(stats.mode);
       } catch (caught) {
         if (controller.signal.aborted || isAbortError(caught)) {
@@ -79,7 +88,9 @@ export function StatsStrip({
           return;
         }
         setError(describeStatsError(caught));
+        setSlow(false);
       } finally {
+        window.clearTimeout(slowTimer);
         activeControllers.delete(controller);
         if (!controller.signal.aborted && requestIdRef.current === requestId) {
           setLoading(false);
@@ -89,6 +100,7 @@ export function StatsStrip({
     }
 
     void load();
+    return () => window.clearTimeout(slowTimer);
   }, [refreshToken, tick, onModeChange]);
 
   useEffect(
@@ -105,6 +117,13 @@ export function StatsStrip({
 
   function handleRefresh(): void {
     setManualBusy(true);
+    setSlow(false);
+    if (data === null) {
+      // Retrying from the error card: clear the stale error so the waking
+      // state can surface while the retry is in flight.
+      setError(null);
+      setLoading(true);
+    }
     setTick((value) => value + 1);
   }
 
@@ -147,6 +166,27 @@ export function StatsStrip({
             Stats unavailable
           </p>
           <p className="mt-1.5">{error}</p>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={manualBusy}
+            className="mt-3 inline-flex h-7 items-center rounded-sm border border-coral/45 bg-coral/10 px-2.5 font-mono text-[10px] uppercase tracking-[0.16em] text-coral transition-colors hover:bg-coral/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {manualBusy ? "Retrying…" : "Retry stats"}
+          </button>
+        </div>
+      ) : data === null && loading && slow ? (
+        <div
+          role="status"
+          className="mt-3 rounded-md border border-amber-400/35 bg-amber-400/[0.06] px-4 py-4"
+        >
+          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-amber-300">
+            Waking API (free tier can take ~30–50 s)…
+          </p>
+          <p className="mt-1.5 text-sm leading-6 text-paper/60">
+            Waiting for GET /api/stats to answer. Free hosting can sleep after
+            inactivity; the request stays open while it boots.
+          </p>
         </div>
       ) : (
         <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-paper/10 bg-paper/10 sm:grid-cols-3 lg:grid-cols-6">

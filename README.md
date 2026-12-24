@@ -644,14 +644,18 @@ stored or rendered.
   area that labels every run's source as `demo`, `live`, or `cache_hit` (cache hits take
   precedence and also carry `mode`), preserves missing values as `null` / `n/a`, and
   never estimates missing data. Downloads use a temporary Blob URL that is revoked
-  immediately after the click. **Clear history** removes the stored entries.
+  immediately after the click. **Clear history** asks for an inline 2-step confirmation
+  (`Clear history` → `Confirm clear` / `Cancel`, auto-cancelling after 4 s) before removing
+  the stored entries.
 
 ### Cold-start status badge
 
-`BackendStatus` pings `GET /healthz`. If no response arrives within **1.5 s**, the badge
-transitions from `Checking…` to `Waking API server (Xs)…` and ticks elapsed seconds (up
-to a 45 s request timeout) so Render free-instance cold starts are visible instead of an
-instant failure.
+`BackendStatus` pings `GET /healthz`. If no response arrives within **2.5 s**, the badge
+transitions from `Checking…` to the honest `Waking API (free tier can take ~30–50 s)…`
+state and ticks elapsed seconds (up to a 60 s request timeout) so Render free-instance
+cold starts are visible instead of looking hung. On failure the header shows an inline
+**Retry connection** button and an offline hint when `navigator.onLine` is false. See
+M013.1 below.
 
 ## Accuracy polish (M007.1)
 
@@ -830,6 +834,37 @@ All dynamic values are escaped (`escapeHtml`) and every result URL passes `safeH
   (nearest-rank), cache speedup, credits saved, and pre-flight byte savings. It flashes
   `Copied ✓` for 2 seconds, or reports **Copy failed** honestly if the Clipboard API is
   unavailable. Unmeasurable values stay `n/a`; no secrets or image bytes are included.
+
+## Resilience & privacy (M013.1)
+
+### Cold-start friendly status and stats
+
+- `BackendStatus` keeps the badge at `Checking…` for the first 2.5 s, then switches to
+  `Waking API (free tier can take ~30–50 s)…` with elapsed seconds and a helper note while
+  the request stays open (60 s timeout). Once `/healthz` answers it renders the unchanged
+  `Connected · demo` / `Connected · live` badge.
+- A failed or timed-out health check shows an inline **Retry connection** button in the
+  header (plus a `You appear to be offline…` hint whenever `navigator.onLine` is false),
+  and retrying re-runs the check cleanly.
+- `StatsStrip` applies the same slow-wake treatment to `GET /api/stats`: after 2.5 s it
+  shows a `Waking API (free tier can take ~30–50 s)…` card, and a failed initial load
+  renders an inline **Retry stats** button.
+
+### Client-side Privacy Proof strip
+
+- A compact zero-dependency strip inside the Inputs panel reports actual browser behavior
+  for the current inputs: `EXIF metadata: Stripped locally` once both photos have passed
+  `optimizeImage` (otherwise `Pending upload`), `Browser retention: In-memory only (never
+  written to localStorage)`, and `Network key: API key stays on server (never bundled in
+  apps/web)`.
+
+### Reset studio and Clear history
+
+- **Reset studio** in the Inputs panel cancels any run in flight, clears both photos, the
+  title/preset/sample selection, the active result/error and benchmark state, and unchecks
+  18+ consent (it never auto-checks it). Run history is kept.
+- **Clear history** uses an inline 2-step confirmation: `Clear history` arms `Confirm clear`
+  and `Cancel`, auto-cancels after 4 s, and never calls `window.confirm`.
 
 ## Security notes
 
