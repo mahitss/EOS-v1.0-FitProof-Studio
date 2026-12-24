@@ -4,6 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { BackendStatus } from "@/components/backend-status";
 import { ResultPanel } from "@/components/result-panel";
 import { RunHistory } from "@/components/run-history";
+import {
+  SampleGallery,
+  type SampleReadyPayload,
+} from "@/components/sample-gallery";
 import { StatsStrip } from "@/components/stats-strip";
 import { TitleBuilder } from "@/components/title-builder";
 import { UploadCard } from "@/components/upload-card";
@@ -19,7 +23,11 @@ import {
 } from "@/lib/history";
 import type { PreflightResult } from "@/lib/preflight";
 import type { RunFailure, RunState, RunStatus } from "@/lib/run";
-import { validateGarmentTitle } from "@/lib/title";
+import {
+  assembleTitle,
+  TITLE_PRESETS,
+  validateGarmentTitle,
+} from "@/lib/title";
 import { streamTryOn, TryOnClientError } from "@/lib/tryon-client";
 import { useObjectUrl } from "@/lib/use-object-url";
 
@@ -77,6 +85,10 @@ export default function Home() {
   const [resultCompletedAt, setResultCompletedAt] = useState<number | null>(
     null,
   );
+  const [titlePresetSeed, setTitlePresetSeed] = useState<{
+    id: string;
+    token: number;
+  } | null>(null);
 
   const runIdRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -157,6 +169,26 @@ export default function Home() {
     if (run.status !== "streaming") {
       setRun({ status: "idle" });
     }
+  }
+
+  function handleSampleReady({
+    person: nextPerson,
+    garment: nextGarment,
+    presetId,
+  }: SampleReadyPayload): void {
+    const preset = TITLE_PRESETS.find((item) => item.id === presetId);
+    if (!preset) {
+      return;
+    }
+    // Reuse the normal handlers: replacing the person photo always clears the
+    // 18+ consent checkbox, and sample loading never checks it automatically.
+    handlePersonChange(nextPerson);
+    handleGarmentChange(nextGarment);
+    setTitle(assembleTitle(preset.fields));
+    setTitlePresetSeed((previous) => ({
+      id: preset.id,
+      token: (previous?.token ?? 0) + 1,
+    }));
   }
 
   async function runTryOn(): Promise<void> {
@@ -373,7 +405,11 @@ export default function Home() {
               <PanelHeading
                 index="01 / Inputs"
                 title="Two photos, optimized first"
-                description="Everything is processed locally before upload. Files are re-encoded through a canvas, which strips EXIF/GPS metadata and enforces the API's limits."
+                description="Start with a local sample pair or add your own photos. Everything is processed locally before upload — files are re-encoded through a canvas, which strips EXIF/GPS metadata and enforces the API's limits."
+              />
+              <SampleGallery
+                onSampleReady={handleSampleReady}
+                disabled={streaming}
               />
               <div className="grid gap-4 p-5 sm:p-6">
                 <UploadCard
@@ -403,7 +439,17 @@ export default function Home() {
                 title="Name the garment"
                 description="Start from a preset or build with guided fields. The live quality score is advisory only; 3–120 plain-text characters still governs submission."
               />
-              <TitleBuilder title={title} onChange={setTitle} disabled={streaming} />
+              <TitleBuilder
+                key={
+                  titlePresetSeed === null
+                    ? "title-builder"
+                    : `${titlePresetSeed.id}-${titlePresetSeed.token}`
+                }
+                title={title}
+                onChange={setTitle}
+                disabled={streaming}
+                initialPresetId={titlePresetSeed?.id ?? null}
+              />
             </Panel>
 
             <Panel>
@@ -554,7 +600,7 @@ export default function Home() {
             AI-generated and illustrative only.
           </p>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-            M007.1 · Accuracy polish
+            M008.1 · Judge sample gallery
           </p>
         </div>
       </footer>
