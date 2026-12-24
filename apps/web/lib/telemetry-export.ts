@@ -308,7 +308,312 @@ export function buildTelemetryMarkdown(
   return `${lines.join("\n")}\n`;
 }
 
-export function telemetryFilename(extension: "json" | "md", now: Date = new Date()): string {
+/**
+ * Strict HTML entity escaper for every dynamic string interpolated into the
+ * self-contained HTML benchmark report. Escapes &, <, >, ", and '.
+ */
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function buildTelemetryHtml(
+  entries: RunHistoryEntry[],
+  now: Date = new Date(),
+): string {
+  const report = buildTelemetryReport(entries, now);
+  const metrics = report.sessionMetrics;
+  const coldAvgLabel =
+    metrics.avgColdTotalMs === null
+      ? "n/a"
+      : `${formatNumber(metrics.avgColdTotalMs)} ms`;
+  const hitAvgLabel =
+    metrics.avgCacheHitTotalMs === null
+      ? "n/a"
+      : `${formatNumber(metrics.avgCacheHitTotalMs)} ms`;
+  const speedupDetail =
+    metrics.cacheSpeedupFactor === null
+      ? "needs at least 1 cold run and 1 cache hit"
+      : `${coldAvgLabel} average non-cached total ÷ ${hitAvgLabel} average cache_hit total`;
+
+  const sourceRows = SOURCE_ORDER.map((source) => {
+    const group = entries.filter((entry) => runSourceLabel(entry) === source);
+    const credits = group.reduce((sum, entry) => sum + entry.creditsUsed, 0);
+    return `<tr>
+          <td><span class="tag tag-${source}">${escapeHtml(source)}</span></td>
+          <td class="num">${escapeHtml(String(group.length))}</td>
+          <td class="num">${escapeHtml(formatNumber(credits))}</td>
+          <td class="num">${escapeHtml(formatAverage(group.map((entry) => entry.timingsMs.total)))}</td>
+          <td class="num">${escapeHtml(formatAverage(group.map((entry) => entry.timingsMs.upload)))}</td>
+          <td class="num">${escapeHtml(formatAverage(group.map((entry) => entry.timingsMs.generation)))}</td>
+        </tr>`;
+  }).join("\n        ");
+
+  const totalCredits = entries.reduce((sum, entry) => sum + entry.creditsUsed, 0);
+
+  const runRows = report.runs
+    .map((run, index) => {
+      const completedLabel =
+        run.timestamp === null
+          ? "n/a"
+          : formatUtc(new Date(run.timestamp).getTime());
+      const preflightMs =
+        run.timingsMs.clientPreflight === undefined
+          ? "n/a"
+          : `${formatNumber(run.timingsMs.clientPreflight)} ms`;
+      const percent = run.preflightSavings.savedPercent;
+      const savedLabel = `${formatBytes(run.preflightSavings.savedBytes)} of ${formatBytes(
+        run.preflightSavings.originalBytes,
+      )}${percent === null ? "" : ` (${percent.toFixed(1)}%)`}`;
+      // Re-validate every result URL through safeHttpUrl before it can become
+      // an href; non-http(s) or malformed values render as n/a.
+      const verifiedUrl =
+        run.resultUrl === null ? null : safeHttpUrl(run.resultUrl);
+      const resultCell =
+        verifiedUrl === null
+          ? '<span class="muted">n/a</span>'
+          : `<a href="${escapeHtml(verifiedUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(verifiedUrl)}</a>`;
+      return `<tr>
+          <td class="num">${escapeHtml(String(index + 1))}</td>
+          <td class="mono">${escapeHtml(completedLabel)}</td>
+          <td class="title-cell">${escapeHtml(run.garmentTitle)}</td>
+          <td><span class="tag tag-${escapeHtml(run.source)}">${escapeHtml(run.source)}</span></td>
+          <td>${escapeHtml(run.mode)}</td>
+          <td>${escapeHtml(String(run.cacheHit))}</td>
+          <td class="num">${escapeHtml(formatNumber(run.timingsMs.total))}</td>
+          <td class="num">${escapeHtml(formatNumber(run.timingsMs.upload))}</td>
+          <td class="num">${escapeHtml(formatNumber(run.timingsMs.generation))}</td>
+          <td class="num">${escapeHtml(preflightMs)}</td>
+          <td class="num">${escapeHtml(formatNumber(run.creditsUsed))}</td>
+          <td>${escapeHtml(savedLabel)}</td>
+          <td class="url-cell">${resultCell}</td>
+        </tr>`;
+    })
+    .join("\n        ");
+
+  const runsContent =
+    report.runs.length === 0
+      ? `<p class="empty">No completed runs were recorded in this browser session.</p>`
+      : `<div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">Completed (UTC)</th>
+            <th scope="col">Garment title</th>
+            <th scope="col">Source</th>
+            <th scope="col">Mode</th>
+            <th scope="col">Cache hit</th>
+            <th scope="col">Total ms</th>
+            <th scope="col">Upload ms</th>
+            <th scope="col">Generation ms</th>
+            <th scope="col">Client pre-flight ms</th>
+            <th scope="col">Credits</th>
+            <th scope="col">Pre-flight savings</th>
+            <th scope="col">Result URL</th>
+          </tr>
+        </thead>
+        <tbody>
+        ${runRows}
+        </tbody>
+      </table>
+    </div>`;
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FitProof Studio — Telemetry benchmark report</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #0c0c0b;
+      --ink-2: #131311;
+      --ink-3: #1a1a17;
+      --paper: #f2eee3;
+      --acid: #d7ff45;
+      --coral: #ff6b4a;
+      --amber: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--ink);
+      color: var(--paper);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.55;
+      padding: 32px 20px 48px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .shell { max-width: 1180px; margin: 0 auto; }
+    .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace; }
+    header { border-bottom: 1px solid rgba(242, 238, 227, 0.14); padding-bottom: 20px; margin-bottom: 24px; }
+    .eyebrow {
+      margin: 0 0 8px;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 10px;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: rgba(242, 238, 227, 0.5);
+    }
+    h1 {
+      margin: 0;
+      font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+      font-size: 38px;
+      line-height: 1.02;
+      letter-spacing: -0.02em;
+      font-weight: 600;
+    }
+    h1 em { color: var(--acid); font-style: italic; }
+    .meta { margin: 12px 0 0; font-size: 12px; color: rgba(242, 238, 227, 0.55); }
+    .meta span { margin-right: 18px; }
+    h2 {
+      margin: 32px 0 10px;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: rgba(242, 238, 227, 0.5);
+    }
+    .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: rgba(242, 238, 227, 0.12); border: 1px solid rgba(242, 238, 227, 0.12); border-radius: 8px; overflow: hidden; }
+    .metric { background: var(--ink-2); padding: 16px; min-width: 0; }
+    .metric .label { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace; font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(242, 238, 227, 0.42); }
+    .metric .value { margin-top: 6px; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif; font-size: 30px; line-height: 1; color: var(--acid); font-weight: 600; overflow-wrap: anywhere; }
+    .metric .value.paper { color: var(--paper); }
+    .metric .sub { margin-top: 6px; font-size: 11px; line-height: 1.4; color: rgba(242, 238, 227, 0.42); }
+    .note { margin: 14px 0 0; border: 1px solid rgba(215, 255, 69, 0.28); background: rgba(215, 255, 69, 0.05); border-radius: 8px; padding: 12px 14px; font-size: 12px; line-height: 1.6; color: rgba(242, 238, 227, 0.72); }
+    .note strong { color: var(--acid); font-weight: 600; }
+    .table-wrap { overflow-x: auto; border: 1px solid rgba(242, 238, 227, 0.12); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 9px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid rgba(242, 238, 227, 0.08); }
+    th { background: var(--ink-3); font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(242, 238, 227, 0.5); white-space: nowrap; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:nth-child(even) { background: rgba(242, 238, 227, 0.02); }
+    td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    td.mono { white-space: nowrap; color: rgba(242, 238, 227, 0.6); }
+    .title-cell { min-width: 180px; max-width: 280px; color: var(--paper); font-weight: 500; overflow-wrap: anywhere; }
+    .url-cell { min-width: 180px; max-width: 300px; overflow-wrap: anywhere; }
+    td a { color: var(--acid); text-decoration: underline; text-underline-offset: 3px; }
+    .muted { color: rgba(242, 238, 227, 0.35); }
+    .tag { display: inline-block; border-radius: 4px; padding: 2px 6px; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10px; letter-spacing: 0.06em; border: 1px solid rgba(242, 238, 227, 0.22); color: rgba(242, 238, 227, 0.75); white-space: nowrap; }
+    .tag-demo { border-color: rgba(251, 191, 36, 0.45); color: var(--amber); }
+    .tag-live { border-color: rgba(215, 255, 69, 0.5); color: var(--acid); }
+    .tag-cache_hit { border-color: rgba(242, 238, 227, 0.24); color: rgba(242, 238, 227, 0.65); }
+    .empty { border: 1px dashed rgba(242, 238, 227, 0.2); border-radius: 8px; padding: 24px; text-align: center; color: rgba(242, 238, 227, 0.5); }
+    .footnote { margin: 16px 0 0; font-size: 11px; line-height: 1.6; color: rgba(242, 238, 227, 0.42); }
+    footer { margin-top: 32px; border-top: 1px solid rgba(242, 238, 227, 0.12); padding-top: 14px; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace; font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(242, 238, 227, 0.32); }
+    @media (max-width: 760px) {
+      body { padding: 20px 12px 32px; }
+      h1 { font-size: 30px; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media print {
+      body { padding: 0; }
+      .table-wrap { overflow: visible; }
+      tr, .metric { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <p class="eyebrow">FitProof Studio · Try-on commerce</p>
+      <h1>Telemetry <em>benchmark</em> report</h1>
+      <p class="meta">
+        <span>Schema: <strong class="mono">${escapeHtml(report.schema)}</strong></span>
+        <span>Generated: <strong class="mono">${escapeHtml(report.generatedAt)}</strong></span>
+        <span>Runs recorded: <strong>${escapeHtml(String(report.runCount))}</strong></span>
+      </p>
+    </header>
+
+    <main>
+      <h2>Session metrics summary</h2>
+      <section class="metrics" aria-label="Session metrics summary">
+        <div class="metric">
+          <div class="label">Cold / non-cached runs</div>
+          <div class="value">${escapeHtml(String(metrics.coldRuns))}</div>
+          <div class="sub">Recorded runs without a cache hit</div>
+        </div>
+        <div class="metric">
+          <div class="label">Cache hits</div>
+          <div class="value paper">${escapeHtml(String(metrics.cacheHits))}</div>
+          <div class="sub">Served from the API SHA-256 cache for 0 credits</div>
+        </div>
+        <div class="metric">
+          <div class="label">Credits saved</div>
+          <div class="value">${escapeHtml(String(metrics.creditsSaved))}</div>
+          <div class="sub">cache_hits count = saved upstream calls</div>
+        </div>
+        <div class="metric">
+          <div class="label">Cache speedup</div>
+          <div class="value">${escapeHtml(metrics.cacheSpeedupLabel)}</div>
+          <div class="sub">${escapeHtml(speedupDetail)}</div>
+        </div>
+      </section>
+
+      <p class="note">
+        <strong>Honest labeling:</strong> <strong>demo</strong> = simulated API flow with no AI image generated;
+        <strong>live</strong> = real Clothsy API call; <strong>cache_hit</strong> = served from the API SHA-256 cache for 0 credits
+        (<span class="mono">mode</span> still records whether the API ran in demo or live mode). Derived metrics appear only when
+        recorded runs support them (cacheSpeedupFactor = average non-cached total ms ÷ average cache_hit total ms, shown as n/a
+        unless there is at least 1 cold run and 1 cache hit). Missing values are shown as n/a and are never estimated or fabricated.
+        This report contains browser session metadata only — no photos or image bytes are stored.
+      </p>
+
+      <h2>Summary by source</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Source</th>
+              <th scope="col" class="num">Runs</th>
+              <th scope="col" class="num">Credits used</th>
+              <th scope="col" class="num">Avg total ms</th>
+              <th scope="col" class="num">Avg upload ms</th>
+              <th scope="col" class="num">Avg generation ms</th>
+            </tr>
+          </thead>
+          <tbody>
+        ${sourceRows}
+            <tr>
+              <td><strong>total</strong></td>
+              <td class="num"><strong>${escapeHtml(String(entries.length))}</strong></td>
+              <td class="num"><strong>${escapeHtml(formatNumber(totalCredits))}</strong></td>
+              <td class="num"><strong>${escapeHtml(formatAverage(entries.map((entry) => entry.timingsMs.total)))}</strong></td>
+              <td class="num"><strong>${escapeHtml(formatAverage(entries.map((entry) => entry.timingsMs.upload)))}</strong></td>
+              <td class="num"><strong>${escapeHtml(formatAverage(entries.map((entry) => entry.timingsMs.generation)))}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Full runs table</h2>
+      ${runsContent}
+
+      <p class="footnote">
+        Pre-flight savings compare original file sizes with the browser-optimized uploads for both photos (client-side timing and bytes).
+        Result URLs are validated as absolute http(s) URLs through safeHttpUrl before rendering; missing or invalid values are shown as n/a.
+      </p>
+    </main>
+
+    <footer>FitProof Studio — self-contained benchmark report · ${escapeHtml(report.schema)}</footer>
+  </div>
+</body>
+</html>
+`;
+}
+
+export function telemetryFilename(
+  extension: "json" | "md" | "html",
+  now: Date = new Date(),
+): string {
   const stamp = now
     .toISOString()
     .replace(/[-:]/g, "")

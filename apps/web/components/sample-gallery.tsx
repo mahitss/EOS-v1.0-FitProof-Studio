@@ -7,6 +7,7 @@ import {
   optimizeImage,
   type PreflightResult,
 } from "@/lib/preflight";
+import { TITLE_PRESETS } from "@/lib/title";
 
 export type SamplePair = {
   id: string;
@@ -57,11 +58,19 @@ export type SampleReadyPayload = {
   person: PreflightResult;
   garment: PreflightResult;
   presetId: string;
+  /** Whitelisted sample pair ID that produced this payload. */
+  sampleId: string;
 };
 
 type SampleGalleryProps = {
   onSampleReady: (payload: SampleReadyPayload) => void;
   disabled?: boolean;
+  /** Whitelisted sample ID from ?sample= that should auto-load once on mount. */
+  initialSampleId?: string | null;
+  /** Currently loaded sample pair ID, used for Copy link. */
+  activeSampleId?: string | null;
+  /** Currently active title preset ID, used for Copy link. */
+  activePresetId?: string | null;
 };
 
 async function fetchSampleFile(
@@ -80,18 +89,52 @@ async function fetchSampleFile(
 export function SampleGallery({
   onSampleReady,
   disabled = false,
+  initialSampleId = null,
+  activeSampleId = null,
+  activePresetId = null,
 }: SampleGalleryProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const requestIdRef = useRef(0);
+  const mountedRef = useRef(true);
+  const autoLoadedRef = useRef<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
       // Invalidate an in-flight sample load if the gallery unmounts.
       requestIdRef.current += 1;
-    },
-    [],
-  );
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (initialSampleId === null) {
+      return;
+    }
+    // Whitelist the query value against static sample IDs. Unknown values are
+    // ignored here and never reach a fetch URL or the DOM.
+    const match = SAMPLE_PAIRS.find((pair) => pair.id === initialSampleId);
+    if (match === undefined || autoLoadedRef.current === match.id) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (!mountedRef.current || disabled || autoLoadedRef.current === match.id) {
+        return;
+      }
+      autoLoadedRef.current = match.id;
+      void handleSelect(match);
+    }, 0);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the whitelisted initialSampleId/disabled should trigger this one-shot auto-load; handleSelect reads the current render's props
+  }, [initialSampleId, disabled]);
 
   async function handleSelect(sample: SamplePair): Promise<void> {
     if (disabled || busyId !== null) {
@@ -116,7 +159,12 @@ export function SampleGallery({
       if (requestIdRef.current !== requestId) {
         return;
       }
-      onSampleReady({ person, garment, presetId: sample.presetId });
+      onSampleReady({
+        person,
+        garment,
+        presetId: sample.presetId,
+        sampleId: sample.id,
+      });
     } catch (caught) {
       if (requestIdRef.current !== requestId) {
         return;
@@ -131,17 +179,77 @@ export function SampleGallery({
     }
   }
 
+  const shareSample =
+    activeSampleId === null
+      ? null
+      : (SAMPLE_PAIRS.find((pair) => pair.id === activeSampleId) ?? null);
+  const sharePreset =
+    activePresetId === null
+      ? null
+      : (TITLE_PRESETS.find((preset) => preset.id === activePresetId) ?? null);
+  const canCopyLink = shareSample !== null || sharePreset !== null;
+
+  async function handleCopyLink(): Promise<void> {
+    let url: string;
+    if (shareSample !== null) {
+      url = `${window.location.origin}${window.location.pathname}?sample=${encodeURIComponent(shareSample.id)}`;
+    } else if (sharePreset !== null) {
+      url = `${window.location.origin}${window.location.pathname}?preset=${encodeURIComponent(sharePreset.id)}`;
+    } else {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      if (!mountedRef.current) {
+        return;
+      }
+      setCopyError(null);
+      setCopied(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
+        if (mountedRef.current) {
+          setCopied(false);
+        }
+      }, 2000);
+    } catch {
+      if (!mountedRef.current) {
+        return;
+      }
+      setCopied(false);
+      setCopyError("Clipboard unavailable — copy the address bar instead.");
+    }
+  }
+
   const busy = busyId !== null || disabled;
 
   return (
     <div className="border-b border-paper/10 bg-paper/[0.015] px-5 py-4 sm:px-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper/55">
           Sample pairs (for quick testing)
         </h3>
-        <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-paper/30">
-          Local generated fixtures
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-paper/30">
+            Local generated fixtures
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleCopyLink()}
+            disabled={!canCopyLink}
+            aria-label="Copy share link"
+            title={
+              canCopyLink
+                ? "Copy a whitelisted ?sample= or ?preset= deep link"
+                : "Load a sample pair or pick a title preset to copy a share link"
+            }
+            className="inline-flex h-7 items-center rounded-sm border border-paper/20 px-2.5 font-mono text-[9px] uppercase tracking-[0.14em] text-paper/70 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-35"
+          >
+            {copied ? "Copied ✓" : "Copy link"}
+          </button>
+        </div>
       </div>
       <p className="mt-1.5 max-w-prose text-xs leading-5 text-paper/45">
         Clean, locally stored mannequin + garment demo fixtures — not live user
@@ -151,6 +259,14 @@ export function SampleGallery({
           Tick the 18+ consent box yourself before running.
         </span>
       </p>
+      {copyError !== null ? (
+        <p
+          role="alert"
+          className="mt-2 text-xs leading-5 text-coral"
+        >
+          {copyError}
+        </p>
+      ) : null}
 
       <div
         role="group"
