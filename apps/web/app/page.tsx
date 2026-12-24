@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BackendStatus } from "@/components/backend-status";
 import { ResultPanel } from "@/components/result-panel";
-import { RunHistory } from "@/components/run-history";
+import { RunHistory, type BenchmarkControl } from "@/components/run-history";
 import {
   SAMPLE_PAIRS,
   SampleGallery,
@@ -24,6 +24,7 @@ import {
 } from "@/lib/history";
 import type { PreflightResult } from "@/lib/preflight";
 import type { RunFailure, RunState, RunStatus } from "@/lib/run";
+import type { ApiMode } from "@/lib/types";
 import {
   assembleTitle,
   TITLE_PRESETS,
@@ -31,6 +32,14 @@ import {
 } from "@/lib/title";
 import { streamTryOn, TryOnClientError } from "@/lib/tryon-client";
 import { useObjectUrl } from "@/lib/use-object-url";
+
+const BENCHMARK_PASSES = 3;
+
+type TryOnAttemptOutcome =
+  | { kind: "complete"; entry: RunHistoryEntry }
+  | { kind: "failed"; failure: RunFailure }
+  | { kind: "cancelled" }
+  | { kind: "blocked" };
 
 const RUN_STATUS: Record<
   Exclude<RunStatus, "idle">,
@@ -93,6 +102,13 @@ export default function Home() {
   const [deepLinkSampleId, setDeepLinkSampleId] = useState<string | null>(null);
   const [activeSampleId, setActiveSampleId] = useState<string | null>(null);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
+  const [backendMode, setBackendMode] = useState<ApiMode | null>(null);
+  const [benchmark, setBenchmark] = useState<{
+    running: boolean;
+    pass: number;
+    total: number;
+    message: string | null;
+  }>({ running: false, pass: 0, total: BENCHMARK_PASSES, message: null });
 
   const runIdRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -101,6 +117,9 @@ export default function Home() {
   const deepLinkResolvedRef = useRef(false);
   const canGenerateRef = useRef(false);
   const runTryOnRef = useRef<() => Promise<void>>(async () => {});
+  const backendModeRef = useRef<ApiMode | null>(null);
+  const consentRef = useRef(false);
+  const benchmarkRunningRef = useRef(false);
   const personPreviewUrl = useObjectUrl(person?.blob ?? null);
 
   useEffect(() => {
@@ -165,17 +184,52 @@ export default function Home() {
     clearRunHistory();
     historyRef.current = [];
     setHistory([]);
+    setBenchmark((previous) =>
+      previous.running
+        ? previous
+        : { ...previous, pass: 0, message: null },
+    );
   }
 
   const titleCheck = validateGarmentTitle(title);
   const streaming = run.status === "streaming";
-  const canGenerate =
+  const busy = streaming || benchmark.running;
+  const inputsReady =
     API_CONFIGURED &&
     person !== null &&
     garment !== null &&
     titleCheck.valid &&
-    consent &&
-    !streaming;
+    consent;
+  const canGenerate = inputsReady && !busy;
+  const benchmarkDisabledReasons: string[] = [];
+  if (!API_CONFIGURED) {
+    benchmarkDisabledReasons.push("API URL not configured");
+  }
+  if (person === null || garment === null) {
+    benchmarkDisabledReasons.push("load both photos");
+  }
+  if (!titleCheck.valid) {
+    benchmarkDisabledReasons.push("enter a valid garment title");
+  }
+  if (!consent) {
+    benchmarkDisabledReasons.push("tick 18+ consent");
+  }
+  if (busy) {
+    benchmarkDisabledReasons.push("wait for the current run to finish");
+  }
+  const benchmarkDisabledReason =
+    benchmarkDisabledReasons.length > 0
+      ? benchmarkDisabledReasons.join(" · ")
+      : null;
+  const benchmarkControl: BenchmarkControl = {
+    backendMode,
+    eligible: inputsReady && !busy,
+    running: benchmark.running,
+    pass: benchmark.pass,
+    total: benchmark.total,
+    message: benchmark.message,
+    disabledReason: benchmarkDisabledReason,
+  };
 
   const missing: string[] = [];
   if (!API_CONFIGURED) {
@@ -251,10 +305,13 @@ export default function Home() {
     }
   }
 
-  async function runTryOn(): Promise<void> {
-    if (!canGenerate || person === null || garment === null) {
-      return;
-    }
+  async function executeTryOnAttempt(params: {
+    person: PreflightResult;
+    garment: PreflightResult;
+    title: string;
+    consent: boolean;
+  }): Promise<TryOnAttemptOutcome> {
+    const { person: attemptPerson, garment: attemptGarment } = params;
 
     const runId = runIdRef.current + 1;
     runIdRef.current = runId;
@@ -262,20 +319,22 @@ export default function Home() {
     const controller = new AbortController();
     abortRef.current = controller;
     const startedAt = performance.now();
-    const requestTitle = titleCheck.title;
+    const requestTitle = params.title;
     const preflightMs = Math.max(
       0,
-      Math.round(person.clientPreflightMs + garment.clientPreflightMs),
+      Math.round(
+        attemptPerson.clientPreflightMs + attemptGarment.clientPreflightMs,
+      ),
     );
 
     setRun({ status: "streaming", runId, startedAt, events: [] });
 
     try {
       const outcome = await streamTryOn({
-        person,
-        garment,
+        person: attemptPerson,
+        garment: attemptGarment,
         title: requestTitle,
-        consent,
+        consent: params.consent,
         clientPreflightMs: preflightMs,
         signal: controller.signal,
         onEvent: (event) => {
@@ -300,15 +359,17 @@ export default function Home() {
               }
             : previous,
         );
-        return;
+        return { kind: "cancelled" };
       }
 
       if (outcome.kind === "complete") {
         const result = outcome.event;
         const timestamp = Date.now();
         setResultCompletedAt(timestamp);
-        const originalBytes = person.originalBytes + garment.originalBytes;
-        const optimizedBytes = person.optimizedBytes + garment.optimizedBytes;
+        const originalBytes =
+          attemptPerson.originalBytes + attemptGarment.originalBytes;
+        const optimizedBytes =
+          attemptPerson.optimizedBytes + attemptGarment.optimizedBytes;
         const entry: RunHistoryEntry = {
           id: `run-${timestamp}-${runId}`,
           timestamp,
@@ -337,27 +398,28 @@ export default function Home() {
               }
             : previous,
         );
-      } else {
-        const failure: RunFailure = {
-          source: "sse",
-          code: outcome.event.code,
-          message: outcome.event.message,
-          mode: outcome.event.mode,
-          creditsRemaining: outcome.event.credits_remaining,
-        };
-        setRun((previous) =>
-          previous.status === "streaming" && previous.runId === runId
-            ? {
-                status: "failed",
-                runId,
-                startedAt,
-                finishedAt,
-                events: previous.events,
-                failure,
-              }
-            : previous,
-        );
+        return { kind: "complete", entry };
       }
+      const failure: RunFailure = {
+        source: "sse",
+        code: outcome.event.code,
+        message: outcome.event.message,
+        mode: outcome.event.mode,
+        creditsRemaining: outcome.event.credits_remaining,
+      };
+      setRun((previous) =>
+        previous.status === "streaming" && previous.runId === runId
+          ? {
+              status: "failed",
+              runId,
+              startedAt,
+              finishedAt,
+              events: previous.events,
+              failure,
+            }
+          : previous,
+      );
+      return { kind: "failed", failure };
     } catch (error) {
       const finishedAt = performance.now();
       if (controller.signal.aborted || isAbortError(error)) {
@@ -372,21 +434,22 @@ export default function Home() {
               }
             : previous,
         );
-      } else {
-        const failure = failureFromError(error);
-        setRun((previous) =>
-          previous.status === "streaming" && previous.runId === runId
-            ? {
-                status: "failed",
-                runId,
-                startedAt,
-                finishedAt,
-                events: previous.events,
-                failure,
-              }
-            : previous,
-        );
+        return { kind: "cancelled" };
       }
+      const failure = failureFromError(error);
+      setRun((previous) =>
+        previous.status === "streaming" && previous.runId === runId
+          ? {
+              status: "failed",
+              runId,
+              startedAt,
+              finishedAt,
+              events: previous.events,
+              failure,
+            }
+          : previous,
+      );
+      return { kind: "failed", failure };
     } finally {
       if (abortRef.current === controller) {
         abortRef.current = null;
@@ -406,9 +469,148 @@ export default function Home() {
     }
   }
 
+  async function runTryOn(): Promise<void> {
+    if (!canGenerate || person === null || garment === null) {
+      return;
+    }
+    await executeTryOnAttempt({
+      person,
+      garment,
+      title: titleCheck.title,
+      consent,
+    });
+  }
+
+  function consentCheckboxChecked(): boolean {
+    if (typeof document === "undefined") {
+      return false;
+    }
+    const checkbox = document.querySelector<HTMLInputElement>(
+      'input[type="checkbox"][data-consent="true"]',
+    );
+    return checkbox !== null && checkbox.checked;
+  }
+
+  async function runBenchmark(): Promise<void> {
+    if (benchmarkRunningRef.current) {
+      return;
+    }
+    // Defense-in-depth guard: even if the button is enabled programmatically,
+    // refuse to run outside demo mode or without checked 18+ consent. The DOM
+    // checkbox is checked independently of React state.
+    if (backendModeRef.current !== "demo") {
+      setBenchmark({
+        running: false,
+        pass: 0,
+        total: BENCHMARK_PASSES,
+        message: "Benchmark refused — demo mode only.",
+      });
+      return;
+    }
+    if (!consentRef.current || !consentCheckboxChecked()) {
+      setBenchmark({
+        running: false,
+        pass: 0,
+        total: BENCHMARK_PASSES,
+        message: "Benchmark refused — tick the 18+ consent box first.",
+      });
+      return;
+    }
+    if (
+      !API_CONFIGURED ||
+      person === null ||
+      garment === null ||
+      !titleCheck.valid
+    ) {
+      setBenchmark({
+        running: false,
+        pass: 0,
+        total: BENCHMARK_PASSES,
+        message:
+          "Benchmark refused — load both photos and a valid garment title first.",
+      });
+      return;
+    }
+
+    const snapshot = {
+      person,
+      garment,
+      title: titleCheck.title,
+      consent: true,
+    };
+    benchmarkRunningRef.current = true;
+    setBenchmark({
+      running: true,
+      pass: 0,
+      total: BENCHMARK_PASSES,
+      message: "Starting 3-pass benchmark: 1 cold run + 2 repeat runs…",
+    });
+    let completedPasses = 0;
+    try {
+      for (let pass = 1; pass <= BENCHMARK_PASSES; pass += 1) {
+        // Re-check mode and consent before every pass so a mid-benchmark
+        // change can never spend a live credit.
+        if (
+          backendModeRef.current !== "demo" ||
+          !consentRef.current ||
+          !consentCheckboxChecked()
+        ) {
+          setBenchmark({
+            running: false,
+            pass: completedPasses,
+            total: BENCHMARK_PASSES,
+            message:
+              "Benchmark stopped — demo mode or 18+ consent is no longer active.",
+          });
+          return;
+        }
+        setBenchmark({
+          running: true,
+          pass,
+          total: BENCHMARK_PASSES,
+          message:
+            pass === 1
+              ? "Pass 1 of 3: cold run (cache miss expected)…"
+              : `Pass ${pass} of 3: repeat run (cache hit expected)…`,
+        });
+        const outcome = await executeTryOnAttempt(snapshot);
+        if (outcome.kind === "cancelled") {
+          setBenchmark({
+            running: false,
+            pass: completedPasses,
+            total: BENCHMARK_PASSES,
+            message: `Benchmark cancelled during pass ${pass}. ${completedPasses} completed pass${completedPasses === 1 ? "" : "es"} saved to history.`,
+          });
+          return;
+        }
+        if (outcome.kind === "failed") {
+          setBenchmark({
+            running: false,
+            pass: completedPasses,
+            total: BENCHMARK_PASSES,
+            message: `Benchmark stopped at pass ${pass}: ${outcome.failure.message}`,
+          });
+          return;
+        }
+        completedPasses += 1;
+      }
+      setBenchmark({
+        running: false,
+        pass: BENCHMARK_PASSES,
+        total: BENCHMARK_PASSES,
+        message:
+          "Benchmark complete — 3 passes recorded (1 cold run + 2 repeat runs).",
+      });
+    } finally {
+      benchmarkRunningRef.current = false;
+    }
+  }
+
   useEffect(() => {
     canGenerateRef.current = canGenerate;
     runTryOnRef.current = runTryOn;
+    backendModeRef.current = backendMode;
+    consentRef.current = consent;
   });
 
   useEffect(() => {
@@ -459,7 +661,7 @@ export default function Home() {
               Try-on commerce
             </span>
           </a>
-          <BackendStatus />
+          <BackendStatus onModeChange={setBackendMode} />
         </div>
       </header>
 
@@ -486,7 +688,11 @@ export default function Home() {
           </div>
 
           <div className="mt-10">
-            <StatsStrip refreshToken={statsRefreshToken} runs={history} />
+            <StatsStrip
+              refreshToken={statsRefreshToken}
+              runs={history}
+              onModeChange={setBackendMode}
+            />
           </div>
         </section>
 
@@ -500,7 +706,7 @@ export default function Home() {
               />
               <SampleGallery
                 onSampleReady={handleSampleReady}
-                disabled={streaming}
+                disabled={busy}
                 initialSampleId={deepLinkSampleId}
                 activeSampleId={activeSampleId}
                 activePresetId={activePresetId}
@@ -513,7 +719,7 @@ export default function Home() {
                   hint="A clear, front-facing photo of the adult who consented."
                   value={person}
                   onChange={handlePersonChange}
-                  disabled={streaming}
+                  disabled={busy}
                 />
                 <UploadCard
                   fieldId="garment-image"
@@ -522,7 +728,7 @@ export default function Home() {
                   hint="A flat-lay, hanger or on-model shot of the piece to try on."
                   value={garment}
                   onChange={handleGarmentChange}
-                  disabled={streaming}
+                  disabled={busy}
                 />
               </div>
             </Panel>
@@ -541,7 +747,7 @@ export default function Home() {
                 }
                 title={title}
                 onChange={setTitle}
-                disabled={streaming}
+                disabled={busy}
                 initialPresetId={titlePresetSeed?.id ?? null}
                 onPresetChange={handlePresetChange}
               />
@@ -556,15 +762,16 @@ export default function Home() {
                     consent
                       ? "border-acid/45 bg-acid/[0.05]"
                       : "border-paper/12 bg-ink hover:border-paper/25",
-                    streaming && "cursor-not-allowed opacity-60",
+                    busy && "cursor-not-allowed opacity-60",
                   )}
                 >
                   <span className="relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center">
                     <input
                       type="checkbox"
+                      data-consent="true"
                       checked={consent}
                       onChange={(event) => setConsent(event.target.checked)}
-                      disabled={streaming}
+                      disabled={busy}
                       className="peer h-5 w-5 appearance-none rounded-sm border border-paper/30 bg-transparent transition-colors checked:border-acid checked:bg-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed"
                     />
                     <svg
@@ -645,12 +852,12 @@ export default function Home() {
                   </span>
                 </div>
 
-                {!streaming && missing.length > 0 ? (
+                {!busy && missing.length > 0 ? (
                   <p className="text-xs leading-5 text-paper/45">
                     To generate: {missing.join(" · ")}.
                   </p>
                 ) : null}
-                {run.status === "complete" ? (
+                {run.status === "complete" && !benchmark.running ? (
                   <p className="text-xs leading-5 text-paper/45">
                     Last run finished. Click Generate again on unchanged inputs
                     to exercise the SHA-256 cache (0 credits on a hit).
@@ -686,7 +893,12 @@ export default function Home() {
               title="Run history & A/B compare"
               description="Completed runs from this browser session, stored as metadata only (never photos or image bytes). Select any two runs to compare, or export an honest JSON, Markdown or printable HTML benchmark report."
             />
-            <RunHistory runs={history} onClear={handleClearHistory} />
+            <RunHistory
+              runs={history}
+              onClear={handleClearHistory}
+              benchmark={benchmarkControl}
+              onRunBenchmark={() => void runBenchmark()}
+            />
           </Panel>
         </section>
       </main>
@@ -698,7 +910,7 @@ export default function Home() {
             AI-generated and illustrative only.
           </p>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-            M010.1 · Judge DX polish
+            M011.1 · Benchmark audit
           </p>
         </div>
       </footer>

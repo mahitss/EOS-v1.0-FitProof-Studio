@@ -7,6 +7,7 @@ import {
   isHealthPayload,
   type HealthPayload,
 } from "@/lib/api";
+import type { ApiMode } from "@/lib/types";
 
 type ConnectionState =
   | { kind: "checking" }
@@ -27,7 +28,12 @@ function initialReason(): string | null {
     : "NEXT_PUBLIC_API_URL is not set for this build, so the API cannot be reached.";
 }
 
-export function BackendStatus() {
+export function BackendStatus({
+  onModeChange,
+}: {
+  /** Reports the API mode from /healthz so demo-only tools stay gated. */
+  onModeChange?: (mode: ApiMode) => void;
+} = {}) {
   const [state, setState] = useState<ConnectionState>(() => {
     const reason = initialReason();
     return reason
@@ -105,6 +111,7 @@ export function BackendStatus() {
 
         if (active) {
           setState({ kind: "connected", mode: payload.mode });
+          onModeChange?.(payload.mode);
         }
       } catch (error) {
         if (!active) {
@@ -129,7 +136,7 @@ export function BackendStatus() {
       clearTimers();
       controller.abort();
     };
-  }, []);
+  }, [onModeChange]);
 
   const badge =
     state.kind === "connected"

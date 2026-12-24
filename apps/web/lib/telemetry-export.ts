@@ -53,6 +53,12 @@ export type ExportedSessionMetrics = {
   /** avg non-cached total ms / avg cache_hit total ms; null if not measurable. */
   cacheSpeedupFactor: number | null;
   cacheSpeedupLabel: string;
+  /** Nearest-rank total-latency percentiles across all recorded runs. */
+  p50TotalMs: number | null;
+  p95TotalMs: number | null;
+  /** Client-side pre-flight byte savings across all recorded runs. */
+  preflightSavedBytes: number;
+  preflightSavedPercent: number | null;
 };
 
 export type TelemetryReport = {
@@ -65,7 +71,7 @@ export type TelemetryReport = {
 };
 
 const REPORT_NOTE =
-  "Browser session metadata only. demo = simulated API flow with no AI image; live = Clothsy API call; cache_hit = served from the API SHA-256 cache for 0 credits. Missing values are null and are never estimated or fabricated. Derived session metrics use only recorded runs: cacheSpeedupFactor = average non-cached total ms / average cache_hit total ms (null unless there is at least 1 cold run and 1 cache hit); creditsSaved = cache_hits count (saved upstream calls).";
+  "Browser session metadata only. demo = simulated API flow with no AI image; live = Clothsy API call; cache_hit = served from the API SHA-256 cache for 0 credits. Missing values are null and are never estimated or fabricated. Derived session metrics use only recorded runs: cacheSpeedupFactor = average non-cached total ms / average cache_hit total ms (null unless there is at least 1 cold run and 1 cache hit with a measurable >0 ms cache-hit average); creditsSaved = cache_hits count (saved upstream calls); p50TotalMs and p95TotalMs use the nearest-rank method over all recorded runs' total latency (null with no runs).";
 
 function isoOrNull(timestamp: number): string | null {
   const date = new Date(timestamp);
@@ -110,6 +116,10 @@ function exportSessionMetrics(
       metrics.cacheSpeedupFactor === null
         ? "n/a"
         : formatSpeedupFactor(metrics.cacheSpeedupFactor),
+    p50TotalMs: metrics.p50TotalMs,
+    p95TotalMs: metrics.p95TotalMs,
+    preflightSavedBytes: metrics.preflightSavedBytes,
+    preflightSavedPercent: metrics.preflightSavedPercent,
   };
 }
 
@@ -252,13 +262,41 @@ export function buildTelemetryMarkdown(
     }`,
   );
   lines.push(
+    `- Cold average total: ${
+      sessionMetrics.avgColdTotalMs === null
+        ? "n/a"
+        : `${formatNumber(sessionMetrics.avgColdTotalMs)} ms`
+    } · Cache-hit average total: ${hitAvgLabel}`,
+  );
+  lines.push(
+    `- P50 total latency (nearest-rank, all runs): ${
+      sessionMetrics.p50TotalMs === null
+        ? "n/a"
+        : `**${formatNumber(sessionMetrics.p50TotalMs)} ms**`
+    }`,
+  );
+  lines.push(
+    `- P95 total latency (nearest-rank, all runs): ${
+      sessionMetrics.p95TotalMs === null
+        ? "n/a"
+        : `**${formatNumber(sessionMetrics.p95TotalMs)} ms**`
+    }`,
+  );
+  lines.push(
+    `- Pre-flight byte savings: **${formatBytes(sessionMetrics.preflightSavedBytes)}**${
+      sessionMetrics.preflightSavedPercent === null
+        ? ""
+        : ` (${sessionMetrics.preflightSavedPercent.toFixed(1)}% of original bytes)`
+    }`,
+  );
+  lines.push(
     `- Credits saved: **${sessionMetrics.creditsSaved}** (cache_hits count = saved upstream calls)`,
   );
   lines.push(
     `- Runs used for derived metrics: ${sessionMetrics.coldRuns} cold run(s), ${sessionMetrics.cacheHits} cache hit(s)`,
   );
   lines.push(
-    "- Honesty rule: derived metrics appear only when recorded runs support them; fewer than 1 cold run and 1 cache hit yields `n/a`.",
+    "- Honesty rule: derived metrics appear only when recorded runs support them; fewer than 1 cold run and 1 cache hit, or a 0 ms cache-hit average, yields `n/a`.",
   );
   lines.push("");
 
@@ -337,8 +375,22 @@ export function buildTelemetryHtml(
       : `${formatNumber(metrics.avgCacheHitTotalMs)} ms`;
   const speedupDetail =
     metrics.cacheSpeedupFactor === null
-      ? "needs at least 1 cold run and 1 cache hit"
+      ? metrics.avgColdTotalMs !== null && metrics.avgCacheHitTotalMs !== null
+        ? "cache-hit average was 0 ms — speedup is not measurable without fabricating"
+        : "needs at least 1 cold run and 1 cache hit"
       : `${coldAvgLabel} average non-cached total ÷ ${hitAvgLabel} average cache_hit total`;
+  const p50Label =
+    metrics.p50TotalMs === null
+      ? "n/a"
+      : `${formatNumber(metrics.p50TotalMs)} ms`;
+  const p95Label =
+    metrics.p95TotalMs === null
+      ? "n/a"
+      : `${formatNumber(metrics.p95TotalMs)} ms`;
+  const preflightPercentLabel =
+    metrics.preflightSavedPercent === null
+      ? "n/a reduction of original bytes"
+      : `${metrics.preflightSavedPercent.toFixed(1)}% reduction of original bytes`;
 
   const sourceRows = SOURCE_ORDER.map((source) => {
     const group = entries.filter((entry) => runSourceLabel(entry) === source);
@@ -556,6 +608,26 @@ export function buildTelemetryHtml(
           <div class="value">${escapeHtml(metrics.cacheSpeedupLabel)}</div>
           <div class="sub">${escapeHtml(speedupDetail)}</div>
         </div>
+        <div class="metric">
+          <div class="label">P50 total latency</div>
+          <div class="value paper">${escapeHtml(p50Label)}</div>
+          <div class="sub">Nearest-rank across all recorded runs</div>
+        </div>
+        <div class="metric">
+          <div class="label">P95 total latency</div>
+          <div class="value paper">${escapeHtml(p95Label)}</div>
+          <div class="sub">Nearest-rank across all recorded runs</div>
+        </div>
+        <div class="metric">
+          <div class="label">Pre-flight bytes saved</div>
+          <div class="value">${escapeHtml(`${formatBytes(metrics.preflightSavedBytes)}`)}</div>
+          <div class="sub">${escapeHtml(preflightPercentLabel)}</div>
+        </div>
+        <div class="metric">
+          <div class="label">Cold vs. cache-hit avg</div>
+          <div class="value paper">${escapeHtml(`${coldAvgLabel} / ${hitAvgLabel}`)}</div>
+          <div class="sub">${escapeHtml(`${metrics.coldRuns} cold run(s) · ${metrics.cacheHits} cache hit(s)`)}</div>
+        </div>
       </section>
 
       <p class="note">
@@ -563,8 +635,9 @@ export function buildTelemetryHtml(
         <strong>live</strong> = real Clothsy API call; <strong>cache_hit</strong> = served from the API SHA-256 cache for 0 credits
         (<span class="mono">mode</span> still records whether the API ran in demo or live mode). Derived metrics appear only when
         recorded runs support them (cacheSpeedupFactor = average non-cached total ms ÷ average cache_hit total ms, shown as n/a
-        unless there is at least 1 cold run and 1 cache hit). Missing values are shown as n/a and are never estimated or fabricated.
-        This report contains browser session metadata only — no photos or image bytes are stored.
+        unless there is at least 1 cold run and 1 cache hit with a measurable &gt;0 ms cache-hit average). p50TotalMs and p95TotalMs use the nearest-rank method over all
+        recorded runs' total latency and are shown as n/a with no runs. Missing values are shown as n/a and are never estimated or
+        fabricated. This report contains browser session metadata only — no photos or image bytes are stored.
       </p>
 
       <h2>Summary by source</h2>

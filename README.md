@@ -37,6 +37,13 @@ Copy link action for the active sample/preset, a self-contained printable HTML b
 report export alongside JSON/Markdown, and a consent-gated Ctrl/Cmd + Enter generate
 shortcut.
 
+M011.1 adds **benchmarking & audit polish**: a demo-only, 18+ consent-gated **Run 3×
+Benchmark** runner (1 cold run + 2 cache hits through the real pipeline), nearest-rank
+**P50/P95 total latency** metrics in the UI and JSON/Markdown/HTML exports, cold vs
+cache-hit averages with an honest speedup factor (or `n/a` when the cache-hit average is
+0 ms), pre-flight byte-savings totals, and keyboard/touch/focus accessibility on the
+Before/After comparison slider.
+
 ## Repository layout
 
 ```
@@ -747,6 +754,43 @@ after the download click.
 `Ctrl+Enter` / `Cmd+Enter` triggers Generate only when both images are ready, the title is
 valid, 18+ consent is checked, and no run is in flight. A subtle
 `Shortcut: Ctrl+Enter / ⌘+Enter` hint sits beside the Generate button.
+
+## Benchmarking & audit polish (M011.1)
+
+### Demo-only 3-pass benchmark runner
+
+- **Run 3× Benchmark** in Run History runs 1 cold try-on followed by 2 repeat try-ons
+  sequentially through the same SSE pipeline, pre-flight optimizer, and Run History as a
+  manual run. In demo mode it never calls Clothsy and spends 0 live credits.
+- The button is enabled only when the API reports `mode: "demo"`, both photos are ready,
+  the garment title is valid, 18+ consent is manually checked, and no run is in flight.
+  In live mode it is rendered explicitly disabled as **Demo mode only**; unknown mode also
+  keeps it disabled.
+- Defense in depth: the click handler re-checks the live API mode ref, React consent state,
+  the real DOM consent checkbox (`input[type="checkbox"][data-consent="true"]`), and input
+  validity before every pass — a mutated DOM checkbox or tampered state cannot start a
+  benchmark.
+- Derived metrics after any recorded runs: **P50** and **P95** total latency using the
+  nearest-rank percentile (no interpolation or estimation), cold vs cache-hit average
+  latency, cache speedup factor, credits saved, and pre-flight bytes saved. A 0 ms
+  cache-hit average leaves the speedup `n/a` / `—` rather than fabricating a multiplier.
+
+### Telemetry exports
+
+JSON, Markdown, and HTML reports now include `p50TotalMs`, `p95TotalMs`, cold vs cache-hit
+average latency, speedup factor, and pre-flight byte savings (per run and session total).
+All dynamic values are escaped (`escapeHtml`) and every result URL passes `safeHttpUrl`.
+
+### Before/After slider accessibility & audit fixes
+
+- `BeforeAfterSlider` is a focusable slider with `role="slider"`, `aria-valuemin/max/now`,
+  and `aria-valuetext`: `ArrowLeft`/`ArrowRight` (and Up/Down) move 2% per press, `Shift`
+  moves 10%, `Home`/`End` jump to 0/100, and pointer dragging uses pointer capture.
+  Keyboard focus shows a visible 2px offset focus ring.
+- Audit fixes: SSE reader no longer cancels on terminal events (eliminating spurious
+  `net::ERR_ABORTED`), StatsStrip ignores superseded `/api/stats` responses without
+  aborting them, StatCell values wrap safely on narrow screens, and upload drop zones show
+  a clear focus-within ring.
 
 ## Security notes
 
