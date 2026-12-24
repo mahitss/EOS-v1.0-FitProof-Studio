@@ -18,6 +18,7 @@ import {
   formatSpeedupFactor,
 } from "@/lib/session-metrics";
 import {
+  buildTelemetryHtml,
   buildTelemetryJson,
   buildTelemetryMarkdown,
   downloadTextFile,
@@ -341,7 +342,7 @@ export function RunHistory({ runs, onClear }: RunHistoryProps) {
     });
   }
 
-  function handleExport(format: "json" | "md"): void {
+  function handleExport(format: "json" | "md" | "html"): void {
     const now = new Date();
     if (format === "json") {
       const filename = telemetryFilename("json", now);
@@ -349,6 +350,16 @@ export function RunHistory({ runs, onClear }: RunHistoryProps) {
         filename,
         buildTelemetryJson(runs, now),
         "application/json;charset=utf-8",
+      );
+      setLastExport(`Exported ${filename}`);
+      return;
+    }
+    if (format === "html") {
+      const filename = telemetryFilename("html", now);
+      downloadTextFile(
+        filename,
+        buildTelemetryHtml(runs, now),
+        "text/html;charset=utf-8",
       );
       setLastExport(`Exported ${filename}`);
       return;
@@ -397,6 +408,15 @@ export function RunHistory({ runs, onClear }: RunHistoryProps) {
             className="inline-flex h-8 items-center rounded-sm border border-paper/20 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/75 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40"
           >
             Export Markdown
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("html")}
+            disabled={runs.length === 0}
+            title="Self-contained printable HTML report — no external fonts or scripts"
+            className="inline-flex h-8 items-center rounded-sm border border-paper/20 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/75 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Export HTML
           </button>
           <button
             type="button"

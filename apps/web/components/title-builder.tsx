@@ -21,6 +21,8 @@ type TitleBuilderProps = {
   disabled?: boolean;
   /** Optional preset to seed guided fields when the builder mounts. */
   initialPresetId?: string | null;
+  /** Notifies the page when the active preset changes due to a user action. */
+  onPresetChange?: (presetId: string | null) => void;
 };
 
 type FieldKey = keyof TitleFields;
@@ -122,6 +124,7 @@ export function TitleBuilder({
   onChange,
   disabled = false,
   initialPresetId = null,
+  onPresetChange,
 }: TitleBuilderProps) {
   const idPrefix = useId();
   const initialPreset =
@@ -146,6 +149,7 @@ export function TitleBuilder({
     const next: TitleFields = { ...fields, [key]: value };
     setFields(next);
     setSelectedPresetId(null);
+    onPresetChange?.(null);
     if (!directEdit) {
       onChange(assembleTitle(next));
     }
@@ -160,9 +164,11 @@ export function TitleBuilder({
       setDirectValue(seeded);
       setDirectEdit(true);
       setSelectedPresetId(null);
+      onPresetChange?.(null);
       onChange(seeded);
     } else {
       setDirectEdit(false);
+      onPresetChange?.(null);
       onChange(assembleTitle(fields));
     }
   }
@@ -170,6 +176,7 @@ export function TitleBuilder({
   function handleDirectChange(value: string): void {
     setDirectValue(value);
     setSelectedPresetId(null);
+    onPresetChange?.(null);
     onChange(value);
   }
 
@@ -181,6 +188,7 @@ export function TitleBuilder({
     setSelectedPresetId(null);
     setDirectEdit(false);
     setDirectValue("");
+    onPresetChange?.(null);
     onChange(assembleTitle(SAMPLE_TITLE_FIELDS));
   }
 
@@ -192,6 +200,7 @@ export function TitleBuilder({
     setSelectedPresetId(preset.id);
     setDirectEdit(false);
     setDirectValue("");
+    onPresetChange?.(preset.id);
     onChange(assembleTitle(preset.fields));
   }
 

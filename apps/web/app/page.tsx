@@ -5,6 +5,7 @@ import { BackendStatus } from "@/components/backend-status";
 import { ResultPanel } from "@/components/result-panel";
 import { RunHistory } from "@/components/run-history";
 import {
+  SAMPLE_PAIRS,
   SampleGallery,
   type SampleReadyPayload,
 } from "@/components/sample-gallery";
@@ -89,11 +90,17 @@ export default function Home() {
     id: string;
     token: number;
   } | null>(null);
+  const [deepLinkSampleId, setDeepLinkSampleId] = useState<string | null>(null);
+  const [activeSampleId, setActiveSampleId] = useState<string | null>(null);
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
 
   const runIdRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const statsSettleTimerRef = useRef<number | null>(null);
   const historyRef = useRef<RunHistoryEntry[]>([]);
+  const deepLinkResolvedRef = useRef(false);
+  const canGenerateRef = useRef(false);
+  const runTryOnRef = useRef<() => Promise<void>>(async () => {});
   const personPreviewUrl = useObjectUrl(person?.blob ?? null);
 
   useEffect(() => {
@@ -103,6 +110,38 @@ export default function Home() {
     historyRef.current = loaded;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is an external store that can only be read on the client after mount
     setHistory(loaded);
+  }, []);
+
+  useEffect(() => {
+    if (deepLinkResolvedRef.current) {
+      return;
+    }
+    deepLinkResolvedRef.current = true;
+    // Read query params only after mount so SSR and client markup agree. Each
+    // value is strictly whitelisted against static IDs; unknown values are
+    // silently ignored and never rendered, stored, or passed to fetch.
+    const params = new URLSearchParams(window.location.search);
+    const rawSample = params.get("sample");
+    const matchedSample =
+      rawSample === null
+        ? undefined
+        : SAMPLE_PAIRS.find((pair) => pair.id === rawSample);
+    if (matchedSample !== undefined) {
+      // A valid sample pair takes precedence and auto-loads through preflight.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- query string can only be read on the client after mount
+      setDeepLinkSampleId(matchedSample.id);
+      return;
+    }
+    const rawPreset = params.get("preset");
+    const matchedPreset =
+      rawPreset === null
+        ? undefined
+        : TITLE_PRESETS.find((preset) => preset.id === rawPreset);
+    if (matchedPreset !== undefined) {
+      setTitle(assembleTitle(matchedPreset.fields));
+      setTitlePresetSeed({ id: matchedPreset.id, token: 1 });
+      setActivePresetId(matchedPreset.id);
+    }
   }, []);
 
   useEffect(
@@ -175,6 +214,7 @@ export default function Home() {
     person: nextPerson,
     garment: nextGarment,
     presetId,
+    sampleId,
   }: SampleReadyPayload): void {
     const preset = TITLE_PRESETS.find((item) => item.id === presetId);
     if (!preset) {
@@ -189,6 +229,26 @@ export default function Home() {
       id: preset.id,
       token: (previous?.token ?? 0) + 1,
     }));
+    setActiveSampleId(sampleId);
+    setActivePresetId(preset.id);
+  }
+
+  function handlePresetChange(nextPresetId: string | null): void {
+    setActivePresetId(nextPresetId);
+    if (nextPresetId !== null) {
+      // Selecting a different preset after loading a sample switches the share
+      // target from ?sample= to ?preset=; selecting the matching preset keeps
+      // the richer sample link.
+      setActiveSampleId((current) => {
+        if (current === null) {
+          return null;
+        }
+        const sample = SAMPLE_PAIRS.find((pair) => pair.id === current);
+        return sample !== undefined && sample.presetId === nextPresetId
+          ? current
+          : null;
+      });
+    }
   }
 
   async function runTryOn(): Promise<void> {
@@ -346,6 +406,37 @@ export default function Home() {
     }
   }
 
+  useEffect(() => {
+    canGenerateRef.current = canGenerate;
+    runTryOnRef.current = runTryOn;
+  });
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent): void {
+      if (event.defaultPrevented || event.isComposing) {
+        return;
+      }
+      if (
+        event.key !== "Enter" ||
+        (!event.ctrlKey && !event.metaKey) ||
+        event.altKey ||
+        event.repeat
+      ) {
+        return;
+      }
+      // Refs mirror the latest render so the shortcut only fires when both
+      // images are ready, the title is valid, 18+ consent is checked, and no
+      // run is in flight (all encoded by canGenerate).
+      if (!canGenerateRef.current) {
+        return;
+      }
+      event.preventDefault();
+      void runTryOnRef.current();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
   function handleCancel(): void {
     abortRef.current?.abort();
   }
@@ -410,6 +501,9 @@ export default function Home() {
               <SampleGallery
                 onSampleReady={handleSampleReady}
                 disabled={streaming}
+                initialSampleId={deepLinkSampleId}
+                activeSampleId={activeSampleId}
+                activePresetId={activePresetId}
               />
               <div className="grid gap-4 p-5 sm:p-6">
                 <UploadCard
@@ -449,6 +543,7 @@ export default function Home() {
                 onChange={setTitle}
                 disabled={streaming}
                 initialPresetId={titlePresetSeed?.id ?? null}
+                onPresetChange={handlePresetChange}
               />
             </Panel>
 
@@ -545,6 +640,9 @@ export default function Home() {
                       Cancel run
                     </button>
                   ) : null}
+                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-paper/35">
+                    Shortcut: Ctrl+Enter / ⌘+Enter
+                  </span>
                 </div>
 
                 {!streaming && missing.length > 0 ? (
@@ -586,7 +684,7 @@ export default function Home() {
             <PanelHeading
               index="05 / History"
               title="Run history & A/B compare"
-              description="Completed runs from this browser session, stored as metadata only (never photos or image bytes). Select any two runs to compare, or export an honest JSON/Markdown telemetry report."
+              description="Completed runs from this browser session, stored as metadata only (never photos or image bytes). Select any two runs to compare, or export an honest JSON, Markdown or printable HTML benchmark report."
             />
             <RunHistory runs={history} onClear={handleClearHistory} />
           </Panel>
@@ -600,7 +698,7 @@ export default function Home() {
             AI-generated and illustrative only.
           </p>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-            M008.1 · Judge sample gallery
+            M010.1 · Judge DX polish
           </p>
         </div>
       </footer>

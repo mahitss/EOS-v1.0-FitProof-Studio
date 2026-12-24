@@ -32,6 +32,11 @@ M008.1 adds a **built-in judge sample gallery**: three one-click local sample pa
 real browser pre-flight optimizer, fill the matching title preset, and leave the 18+
 consent checkbox for the user to tick.
 
+M010.1 adds **judge DX polish**: whitelisted `?sample=` and `?preset=` deep links, a
+Copy link action for the active sample/preset, a self-contained printable HTML benchmark
+report export alongside JSON/Markdown, and a consent-gated Ctrl/Cmd + Enter generate
+shortcut.
+
 ## Repository layout
 
 ```
@@ -705,6 +710,43 @@ The six sample PNGs are original, programmatically generated geometric illustrat
 (flat studio mannequin silhouettes and hanging garment flat-lays): no real people's faces,
 personal photos, third-party copyrighted images, logos, or trademarks. Each file is well
 under 200 KB at 640×800 with valid PNG magic bytes.
+
+## Judge DX polish (M010.1)
+
+### Whitelisted deep links and Copy link
+
+- `/?sample=<id>` accepts only the three static sample IDs (`camel-oversized-coat`,
+  `white-fitted-tee`, `black-midi-dress`). A valid ID auto-loads that local pair through
+  the same `optimizeImage` pre-flight path and applies its matching title preset.
+- `/?preset=<id>` accepts only the five static `TITLE_PRESETS` IDs (`oversized-coat`,
+  `fitted-tee`, `midi-dress`, `heavyweight-hoodie`, `denim-jacket`) and pre-populates the
+  guided title fields.
+- Every query value is checked against those static arrays; unknown values are silently
+  ignored and never rendered, persisted, or passed to `fetch`. Deep links never auto-check
+  the 18+ consent box.
+- The **Copy link** button in the Sample Gallery header copies the current origin +
+  `?sample=<activeId>` (when a sample pair is active) or `?preset=<activeId>` (when a
+  preset is active) via `navigator.clipboard.writeText`, with a brief **Copied ✓** state.
+- When both `?sample=` and `?preset=` are supplied, the valid sample pair takes precedence
+  and applies its matching preset.
+
+### Printable HTML benchmark report
+
+`buildTelemetryHtml` in `apps/web/lib/telemetry-export.ts` generates a self-contained
+`text/html;charset=utf-8` report: inline CSS matching the dark-ink / paper / acid-lime
+editorial aesthetic, zero external fonts, scripts, or stylesheets, session metrics summary
+(cold runs, cache hits, credits saved, cache speedup), summary by source, the full runs
+table, and an explicit honest disclaimer distinguishing `demo`, `live`, and `cache_hit`.
+Every dynamic string is escaped through `escapeHtml` (`&`, `<`, `>`, `"`, `'`), and every
+result URL is validated through `safeHttpUrl` before rendering. **Export HTML** sits next
+to Export JSON and Export Markdown in Run History; the Blob URL is revoked immediately
+after the download click.
+
+### Keyboard shortcut
+
+`Ctrl+Enter` / `Cmd+Enter` triggers Generate only when both images are ready, the title is
+valid, 18+ consent is checked, and no run is in flight. A subtle
+`Shortcut: Ctrl+Enter / ⌘+Enter` hint sits beside the Generate button.
 
 ## Security notes
 
