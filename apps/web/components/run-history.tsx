@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, StatCell, type BadgeTone } from "@/components/ui";
+import { LatencyWaterfall } from "@/components/latency-waterfall";
 import {
   formatBytes,
   formatDuration,
@@ -19,6 +20,7 @@ import {
   formatSpeedupFactor,
 } from "@/lib/session-metrics";
 import {
+  buildJudgeSummaryMarkdown,
   buildTelemetryHtml,
   buildTelemetryJson,
   buildTelemetryMarkdown,
@@ -265,6 +267,13 @@ function AbComparisonDrawer({
                   </a>
                 ) : null}
 
+                <LatencyWaterfall
+                  timings={run.timingsMs}
+                  cacheHit={run.cacheHit}
+                  title={`Run ${label} waterfall`}
+                  className="mt-3"
+                />
+
                 <dl className="mt-3 space-y-1 border-t border-paper/10 pt-2 font-mono text-[10px] leading-4">
                   <div className="flex justify-between gap-2">
                     <dt className="text-paper/40">latency</dt>
@@ -334,6 +343,10 @@ export function RunHistory({
 }: RunHistoryProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [lastExport, setLastExport] = useState<string | null>(null);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
+    "idle",
+  );
+  const copyTimerRef = useRef<number | null>(null);
   const closeComparison = useCallback(() => setSelectedIds([]), []);
   const metrics = deriveSessionMetrics(runs);
   const speedupLabel = formatSpeedupFactor(metrics.cacheSpeedupFactor);
@@ -424,9 +437,54 @@ export function RunHistory({
     setLastExport(`Exported ${filename}`);
   }
 
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    },
+    [],
+  );
+
+  async function handleCopySummary(): Promise<void> {
+    if (runs.length === 0) {
+      return;
+    }
+    const markdown = buildJudgeSummaryMarkdown(runs);
+    try {
+      if (
+        typeof navigator === "undefined" ||
+        navigator.clipboard === undefined ||
+        typeof navigator.clipboard.writeText !== "function"
+      ) {
+        throw new Error("Clipboard API unavailable");
+      }
+      await navigator.clipboard.writeText(markdown);
+      setCopyState("copied");
+      setLastExport("Copied Judge summary to clipboard");
+    } catch {
+      setCopyState("failed");
+      setLastExport("Copy failed — clipboard unavailable in this browser");
+    } finally {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
+        setCopyState("idle");
+      }, 2000);
+    }
+  }
+
   function handleClear(): void {
     setSelectedIds([]);
     setLastExport(null);
+    setCopyState("idle");
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
     onClear();
   }
 
@@ -491,6 +549,26 @@ export function RunHistory({
             className="inline-flex h-8 items-center rounded-sm border border-paper/20 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/75 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40"
           >
             Export HTML
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleCopySummary()}
+            disabled={runs.length === 0}
+            title="Copy an honest Markdown benchmark summary of session metrics to the clipboard"
+            className={classNames(
+              "inline-flex h-8 items-center rounded-sm border px-3 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40",
+              copyState === "copied"
+                ? "border-acid/60 bg-acid/10 text-acid"
+                : copyState === "failed"
+                  ? "border-coral/50 text-coral"
+                  : "border-paper/20 text-paper/75 hover:border-acid hover:text-acid",
+            )}
+          >
+            {copyState === "copied"
+              ? "Copied ✓"
+              : copyState === "failed"
+                ? "Copy failed"
+                : "Copy summary"}
           </button>
           <button
             type="button"

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BackendStatus } from "@/components/backend-status";
 import { ResultPanel } from "@/components/result-panel";
 import { RunHistory, type BenchmarkControl } from "@/components/run-history";
+import { ShortcutsModal } from "@/components/shortcuts-modal";
 import {
   SAMPLE_PAIRS,
   SampleGallery,
@@ -59,6 +60,24 @@ function RunStatusPill({ status }: { status: RunStatus }) {
   return <Badge tone={item.tone}>{item.label}</Badge>;
 }
 
+function isEditableShortcutTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  if (target.isContentEditable) {
+    return true;
+  }
+  const tag = target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+    return true;
+  }
+  return (
+    target.closest(
+      'input, textarea, select, [contenteditable="true"], [contenteditable=""]',
+    ) !== null
+  );
+}
+
 function failureFromError(error: unknown): RunFailure {
   if (error instanceof TryOnClientError) {
     const source: RunFailure["source"] =
@@ -103,6 +122,8 @@ export default function Home() {
   const [activeSampleId, setActiveSampleId] = useState<string | null>(null);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [backendMode, setBackendMode] = useState<ApiMode | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
   const [benchmark, setBenchmark] = useState<{
     running: boolean;
     pass: number;
@@ -639,6 +660,29 @@ export default function Home() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  useEffect(() => {
+    function handleShortcutsKey(event: KeyboardEvent): void {
+      if (event.defaultPrevented || event.isComposing || event.repeat) {
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      if (event.key !== "?") {
+        return;
+      }
+      // Never hijack '?' while the user is typing in a form field or
+      // contenteditable region (e.g. the garment title input).
+      if (isEditableShortcutTarget(event.target)) {
+        return;
+      }
+      event.preventDefault();
+      setShortcutsOpen((open) => !open);
+    }
+    window.addEventListener("keydown", handleShortcutsKey);
+    return () => window.removeEventListener("keydown", handleShortcutsKey);
+  }, []);
+
   function handleCancel(): void {
     abortRef.current?.abort();
   }
@@ -661,7 +705,20 @@ export default function Home() {
               Try-on commerce
             </span>
           </a>
-          <BackendStatus onModeChange={setBackendMode} />
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => setShortcutsOpen((open) => !open)}
+              aria-label="Keyboard shortcuts"
+              aria-haspopup="dialog"
+              aria-expanded={shortcutsOpen}
+              title="Keyboard shortcuts (?)"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-paper/20 font-mono text-xs text-paper/60 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+            >
+              ?
+            </button>
+            <BackendStatus onModeChange={setBackendMode} />
+          </div>
         </div>
       </header>
 
@@ -848,7 +905,7 @@ export default function Home() {
                     </button>
                   ) : null}
                   <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-paper/35">
-                    Shortcut: Ctrl+Enter / ⌘+Enter
+                    Shortcut: Ctrl+Enter / ⌘+Enter · ? Help
                   </span>
                 </div>
 
@@ -910,10 +967,11 @@ export default function Home() {
             AI-generated and illustrative only.
           </p>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-            M011.1 · Benchmark audit
+            M012.1 · Visual telemetry
           </p>
         </div>
       </footer>
+      <ShortcutsModal open={shortcutsOpen} onClose={closeShortcuts} />
     </div>
   );
 }

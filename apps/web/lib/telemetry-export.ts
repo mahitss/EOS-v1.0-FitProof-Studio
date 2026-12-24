@@ -347,6 +347,54 @@ export function buildTelemetryMarkdown(
 }
 
 /**
+ * Concise, honest Markdown snippet for the clipboard "Copy summary" action.
+ * Contains only recorded session metrics; missing/unmeasurable values are n/a.
+ */
+export function buildJudgeSummaryMarkdown(
+  entries: RunHistoryEntry[],
+  now: Date = new Date(),
+): string {
+  const report = buildTelemetryReport(entries, now);
+  const metrics = report.sessionMetrics;
+  const p50 =
+    metrics.p50TotalMs === null
+      ? "n/a"
+      : `${formatNumber(metrics.p50TotalMs)} ms`;
+  const p95 =
+    metrics.p95TotalMs === null
+      ? "n/a"
+      : `${formatNumber(metrics.p95TotalMs)} ms`;
+  const speedup =
+    metrics.cacheSpeedupFactor === null
+      ? "n/a"
+      : metrics.cacheSpeedupLabel;
+  const preflight = `${formatBytes(metrics.preflightSavedBytes)}${
+    metrics.preflightSavedPercent === null
+      ? ""
+      : ` (${metrics.preflightSavedPercent.toFixed(1)}% of original bytes)`
+  }`;
+  return [
+    "# FitProof Studio — Judge benchmark summary",
+    "",
+    `Generated: ${report.generatedAt} · Schema: \`${report.schema}\``,
+    "",
+    "| Metric | Value |",
+    "| --- | --- |",
+    `| Runs | ${report.runCount} |`,
+    `| Cold runs | ${metrics.coldRuns} |`,
+    `| Cache hits | ${metrics.cacheHits} |`,
+    `| P50 total latency (nearest-rank) | ${p50} |`,
+    `| P95 total latency (nearest-rank) | ${p95} |`,
+    `| Cache speedup | ${speedup} |`,
+    `| Credits saved | ${metrics.creditsSaved} |`,
+    `| Pre-flight byte savings | ${preflight} |`,
+    "",
+    "Honesty: `demo` = simulated API flow with no AI image; `live` = Clothsy API call; `cache_hit` = served from the API SHA-256 cache for 0 credits. Missing values are `n/a` and never estimated or fabricated. P50/P95 use the nearest-rank method over all recorded runs; cache speedup is `n/a` unless there is at least 1 cold run and 1 cache hit with a measurable >0 ms cache-hit average.",
+    "",
+  ].join("\n");
+}
+
+/**
  * Strict HTML entity escaper for every dynamic string interpolated into the
  * self-contained HTML benchmark report. Escapes &, <, >, ", and '.
  */

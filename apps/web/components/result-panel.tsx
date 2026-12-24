@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Badge, type BadgeTone } from "@/components/ui";
 import { BeforeAfterSlider } from "@/components/before-after-slider";
+import { LatencyWaterfall } from "@/components/latency-waterfall";
 import { PipelineTimeline } from "@/components/pipeline-timeline";
 import {
   openVerifiedUrlInNewTab,
@@ -277,6 +278,13 @@ function CompleteView({
       </div>
 
       <p className="mt-3 text-sm leading-6 text-paper/70">{result.message}</p>
+
+      <LatencyWaterfall
+        timings={result.timings_ms}
+        cacheHit={result.cache_hit}
+        title="Pipeline latency waterfall"
+        className="mt-4"
+      />
 
       <div className="mt-4">
         {isLiveImage && liveUrl !== null ? (
