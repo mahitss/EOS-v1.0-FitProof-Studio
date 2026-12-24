@@ -27,6 +27,10 @@ import {
   downloadTextFile,
   telemetryFilename,
 } from "@/lib/telemetry-export";
+import {
+  buildSnapshotHash,
+  type SnapshotSummary,
+} from "@/lib/snapshot";
 import type { ApiMode } from "@/lib/types";
 
 export type BenchmarkControl = {
@@ -346,6 +350,7 @@ export function RunHistory({
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
     "idle",
   );
+  const [snapshotStatus, setSnapshotStatus] = useState<string | null>(null);
   const [confirmingClear, setConfirmingClear] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
   const clearConfirmTimerRef = useRef<number | null>(null);
@@ -490,6 +495,46 @@ export function RunHistory({
     }
   }
 
+  async function handleCopySnapshotLink(): Promise<void> {
+    if (runs.length === 0) {
+      return;
+    }
+    const metrics = deriveSessionMetrics(runs);
+    const summary: SnapshotSummary = {
+      version: "1",
+      mode: benchmark?.backendMode === "live" ? "live" : "demo",
+      runs: metrics.totalRuns,
+      coldRuns: metrics.coldRuns,
+      cacheHits: metrics.cacheHits,
+      p50TotalMs: metrics.p50TotalMs,
+      p95TotalMs: metrics.p95TotalMs,
+      speedupLabel: formatSpeedupFactor(metrics.cacheSpeedupFactor),
+      creditsSaved: metrics.creditsSaved,
+      preflightSavedBytes: metrics.preflightSavedBytes,
+      preflightSavedPct: metrics.preflightSavedPercent,
+      generatedAt: Date.now(),
+    };
+    const hash = buildSnapshotHash(summary);
+    if (hash === null) {
+      setSnapshotStatus("Snapshot too large to copy.");
+      return;
+    }
+    const url = `${window.location.origin}${window.location.pathname}${hash}`;
+    try {
+      if (
+        typeof navigator === "undefined" ||
+        navigator.clipboard === undefined ||
+        typeof navigator.clipboard.writeText !== "function"
+      ) {
+        throw new Error("Clipboard API unavailable");
+      }
+      await navigator.clipboard.writeText(url);
+      setSnapshotStatus("Copied snapshot link to clipboard.");
+    } catch {
+      setSnapshotStatus("Copy failed — clipboard unavailable in this browser.");
+    }
+  }
+
   function handleArmClear(): void {
     if (runs.length === 0 || (benchmark?.running ?? false)) {
       return;
@@ -603,6 +648,24 @@ export function RunHistory({
                 ? "Copy failed"
                 : "Copy summary"}
           </button>
+          <button
+            type="button"
+            onClick={() => void handleCopySnapshotLink()}
+            disabled={runs.length === 0}
+            title="Copy a read-only session snapshot link (#snapshot=...) to the clipboard"
+            className={classNames(
+              "inline-flex h-8 items-center gap-1.5 rounded-sm border px-3 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40",
+              snapshotStatus === "Copied snapshot link to clipboard."
+                ? "border-acid/60 bg-acid/10 text-acid"
+                : snapshotStatus === "Copy failed — clipboard unavailable in this browser."
+                  ? "border-coral/50 text-coral"
+                  : "border-paper/20 text-paper/75 hover:border-acid hover:text-acid",
+            )}
+          >
+            {snapshotStatus === "Copied snapshot link to clipboard."
+              ? "Snapshot copied ✓"
+              : "Copy snapshot link"}
+          </button>
           {confirmingClear ? (
             <div
               role="group"
@@ -645,6 +708,11 @@ export function RunHistory({
         {selectionHint}
         {lastExport !== null ? ` ${lastExport}.` : ""}
       </p>
+      {snapshotStatus !== null ? (
+        <p className="mt-2 text-xs leading-5 text-paper/50" aria-live="polite">
+          {snapshotStatus}
+        </p>
+      ) : null}
       {confirmingClear ? (
         <p
           role="status"

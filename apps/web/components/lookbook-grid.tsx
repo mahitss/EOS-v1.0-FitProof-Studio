@@ -1,8 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { Badge } from "@/components/ui";
 import { classNames } from "@/lib/format";
 import { formatBytes, formatDuration } from "@/lib/format";
+import {
+  saveContactSheetPng,
+  type ContactSheetOutfit,
+} from "@/lib/lookbook-card";
 import { runSourceLabel, type RunHistoryEntry } from "@/lib/history";
 import { scoreTitleQuality } from "@/lib/title";
 import type { ApiMode } from "@/lib/types";
@@ -90,6 +95,8 @@ export function LookbookGrid({
   const groups = groupByGarment(runs);
   const runAllDisabled =
     backendMode !== "demo" || !consent || !consentCheckboxChecked();
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<string | null>(null);
 
   if (groups.length === 0) {
     return (
@@ -102,33 +109,101 @@ export function LookbookGrid({
     );
   }
 
+  const outfits: ContactSheetOutfit[] = groups.map((group) => {
+    const quality = scoreTitleQuality(group.latest.garmentTitle);
+    const source = runSourceLabel(group.latest);
+    const latest = group.latest;
+    return {
+      garmentTitle: latest.garmentTitle,
+      qualityScore: quality.score,
+      qualityLabel: quality.label,
+      bestLatencyLabel: formatDuration(group.bestLatency),
+      cacheHitCount: group.cacheHitCount,
+      preflightSavingsLabel: formatBytes(group.savedBytes),
+      source,
+      resultImageUrl: latest.resultUrl.length > 0 ? latest.resultUrl : null,
+      isDemo: latest.mode === "demo",
+    };
+  });
+
+  async function handleSaveContactSheet(): Promise<void> {
+    if (saveBusy) {
+      return;
+    }
+    setSaveBusy(true);
+    setSaveStatus(null);
+    try {
+      const outcome = await saveContactSheetPng({
+        outfits,
+        p50TotalMs: null,
+        p95TotalMs: null,
+        creditsSaved: 0,
+        // saveContactSheetPng stamps the real export time for the filename.
+        timestamp: 0,
+      });
+      const detail = outcome.imageStatuses.some((s) => s === "included")
+        ? "with result thumbnails"
+        : "typography + metrics only";
+      setSaveStatus(
+        `Saved ${outcome.filename} (1600×900 PNG, ${detail}).`,
+      );
+    } catch (error) {
+      setSaveStatus(
+        error instanceof Error && error.message
+          ? `Contact sheet export failed: ${error.message}`
+          : "Contact sheet export failed.",
+      );
+    } finally {
+      setSaveBusy(false);
+    }
+  }
+
   return (
     <div className="p-5 sm:p-6" data-lookbook-grid="true">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper/45">
           {groups.length} {groups.length === 1 ? "outfit" : "outfits"} in lookbook
         </p>
-        <button
-          type="button"
-          onClick={() => void onRunAllSamples()}
-          disabled={runAllDisabled}
-          aria-label="Run all 3 samples"
-          title={
-            backendMode !== "demo"
-              ? "Demo-only — the API is not in demo mode."
-              : !consent || !consentCheckboxChecked()
-                ? "Tick 18+ consent first."
-                : "Run all 3 sample pairs sequentially in demo mode."
-          }
-          className={classNames(
-            "inline-flex h-8 items-center gap-1.5 rounded-sm border px-3 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40",
-            runAllDisabled
-              ? "border-paper/20 text-paper/75"
-              : "border-acid/50 bg-acid/10 text-acid hover:bg-acid hover:text-ink",
-          )}
-        >
-          Run all 3 samples
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => void onRunAllSamples()}
+            disabled={runAllDisabled}
+            aria-label="Run all 3 samples"
+            title={
+              backendMode !== "demo"
+                ? "Demo-only — the API is not in demo mode."
+                : !consent || !consentCheckboxChecked()
+                  ? "Tick 18+ consent first."
+                  : "Run all 3 sample pairs sequentially in demo mode."
+            }
+            className={classNames(
+              "inline-flex h-8 items-center gap-1.5 rounded-sm border px-3 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40",
+              runAllDisabled
+                ? "border-paper/20 text-paper/75"
+                : "border-acid/50 bg-acid/10 text-acid hover:bg-acid hover:text-ink",
+            )}
+          >
+            Run all 3 samples
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleSaveContactSheet()}
+            disabled={saveBusy}
+            aria-busy={saveBusy}
+            aria-label="Save contact sheet (PNG)"
+            title="Download a 1600×900 editorial contact sheet as PNG"
+            className={classNames(
+              "inline-flex h-8 items-center gap-1.5 rounded-sm border px-3 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-wait disabled:opacity-60",
+              saveBusy && "cursor-wait",
+              !saveBusy
+                ? "border-acid/50 bg-acid/10 text-acid hover:bg-acid hover:text-ink"
+                : "border-paper/20 text-paper/75",
+            )}
+          >
+            {saveBusy ? "Rendering…" : "Save contact sheet (PNG)"}
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -196,6 +271,14 @@ export function LookbookGrid({
           );
         })}
       </div>
+      {saveStatus !== null ? (
+        <p
+          role="status"
+          className="mt-3 break-words text-xs leading-5 text-paper/50"
+        >
+          {saveStatus}
+        </p>
+      ) : null}
     </div>
   );
 }
