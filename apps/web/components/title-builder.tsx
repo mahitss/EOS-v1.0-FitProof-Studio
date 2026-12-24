@@ -19,6 +19,8 @@ type TitleBuilderProps = {
   title: string;
   onChange: (next: string) => void;
   disabled?: boolean;
+  /** Optional preset to seed guided fields when the builder mounts. */
+  initialPresetId?: string | null;
 };
 
 type FieldKey = keyof TitleFields;
@@ -115,12 +117,25 @@ const QUALITY_CHECKS: Array<{ key: keyof TitleFields; label: string }> = [
   { key: "cut", label: "Fit" },
 ];
 
-export function TitleBuilder({ title, onChange, disabled = false }: TitleBuilderProps) {
+export function TitleBuilder({
+  title,
+  onChange,
+  disabled = false,
+  initialPresetId = null,
+}: TitleBuilderProps) {
   const idPrefix = useId();
-  const [fields, setFields] = useState<TitleFields>(EMPTY_TITLE_FIELDS);
+  const initialPreset =
+    initialPresetId === null
+      ? null
+      : (TITLE_PRESETS.find((preset) => preset.id === initialPresetId) ?? null);
+  const [fields, setFields] = useState<TitleFields>(
+    initialPreset !== null ? initialPreset.fields : EMPTY_TITLE_FIELDS,
+  );
   const [directEdit, setDirectEdit] = useState(false);
   const [directValue, setDirectValue] = useState("");
-  const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
+  const [selectedPresetId, setSelectedPresetId] = useState<string | null>(
+    initialPreset !== null ? initialPreset.id : null,
+  );
   const validation = validateGarmentTitle(title);
   const quality = scoreTitleQuality(
     validation.title,
