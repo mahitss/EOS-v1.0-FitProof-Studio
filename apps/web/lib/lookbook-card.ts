@@ -691,3 +691,435 @@ export async function saveLookbookCardPng(
   triggerBlobDownload(outcome.blob, outcome.filename);
   return outcome;
 }
+
+// ---------------------------------------------------------------------------
+// Contact sheet (1600×900) export
+// ---------------------------------------------------------------------------
+
+export const CONTACT_SHEET_WIDTH = 1600;
+export const CONTACT_SHEET_HEIGHT = 900;
+
+export type ContactSheetOutfit = {
+  garmentTitle: string;
+  qualityScore: number;
+  qualityLabel: string;
+  bestLatencyLabel: string;
+  cacheHitCount: number;
+  preflightSavingsLabel: string;
+  source: LookbookSource;
+  /** Live result image URL; ignored in demo mode. */
+  resultImageUrl: string | null;
+  isDemo: boolean;
+};
+
+export type ContactSheetInput = {
+  outfits: ContactSheetOutfit[];
+  p50TotalMs: number | null;
+  p95TotalMs: number | null;
+  creditsSaved: number;
+  /** Epoch milliseconds for the sheet; falls back to export time. */
+  timestamp: number;
+};
+
+export type ContactSheetOutcome = {
+  blob: Blob;
+  filename: string;
+  imageStatuses: LookbookImageStatus[];
+  /** Honest explanation when no images could be embedded, otherwise null. */
+  note: string | null;
+};
+
+function contactSheetTimestampParts(timestamp: number): string {
+  if (!Number.isFinite(timestamp) || timestamp <= 0) {
+    return "n/a";
+  }
+  try {
+    const iso = new Date(timestamp).toISOString();
+    return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+  } catch {
+    return "n/a";
+  }
+}
+
+type LoadedContactImage =
+  | { image: HTMLImageElement; status: "included" }
+  | { image: null; status: "no-url" | "cors-blocked" };
+
+async function loadContactImage(
+  url: string | null,
+  isDemo: boolean,
+): Promise<LoadedContactImage> {
+  if (isDemo || url === null) {
+    return { image: null, status: "no-url" };
+  }
+  const safeUrl = safeHttpUrl(url);
+  if (safeUrl === null || typeof Image === "undefined") {
+    return { image: null, status: "no-url" };
+  }
+
+  const image = new Image();
+  image.crossOrigin = "anonymous";
+  image.decoding = "async";
+  image.referrerPolicy = "no-referrer";
+
+  const result = await new Promise<"loaded" | "cors-blocked">((resolve) => {
+    let settled = false;
+    const timer = window.setTimeout(() => finish("cors-blocked"), IMAGE_TIMEOUT_MS);
+    function finish(next: "loaded" | "cors-blocked"): void {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      window.clearTimeout(timer);
+      image.onload = null;
+      image.onerror = null;
+      resolve(next);
+    }
+    image.onload = () => {
+      if (image.naturalWidth > 0 && image.naturalHeight > 0) {
+        finish("loaded");
+      } else {
+        finish("cors-blocked");
+      }
+    };
+    image.onerror = () => finish("cors-blocked");
+    try {
+      image.src = safeUrl;
+    } catch {
+      finish("cors-blocked");
+    }
+  });
+
+  if (result === "loaded") {
+    return { image, status: "included" };
+  }
+  return { image: null, status: "cors-blocked" };
+}
+
+function drawContactSheet(
+  ctx: CanvasRenderingContext2D,
+  input: ContactSheetInput,
+  images: readonly LoadedContactImage[],
+): void {
+  const width = CONTACT_SHEET_WIDTH;
+  const height = CONTACT_SHEET_HEIGHT;
+
+  // Background and top accent rule.
+  ctx.fillStyle = COLORS.ink;
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = COLORS.acid;
+  ctx.fillRect(0, 0, width, 6);
+
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+
+  // Masthead.
+  ctx.fillStyle = COLORS.paper;
+  ctx.font = `600 40px ${SERIF_STACK}`;
+  ctx.fillText("FitProof", 56, 76);
+  const mastheadWidth = ctx.measureText("FitProof").width;
+  ctx.fillStyle = COLORS.acid;
+  ctx.font = `italic 600 40px ${SERIF_STACK}`;
+  ctx.fillText("Studio", 56 + mastheadWidth + 10, 76);
+
+  // Session summary (top right).
+  const p50Label = formatLookbookLatency(input.p50TotalMs ?? 0);
+  const p95Label = formatLookbookLatency(input.p95TotalMs ?? 0);
+  const summaryLabel = sanitizeCanvasText(
+    `P50 ${p50Label}  ·  P95 ${p95Label}  ·  Credits saved ${input.creditsSaved}  ·  ${contactSheetTimestampParts(input.timestamp)}`,
+    150,
+  );
+  const summaryWidth = ctx.measureText(summaryLabel).width;
+  ctx.fillStyle = COLORS.paperMuted;
+  ctx.font = `500 12px ${MONO_STACK}`;
+  ctx.fillText(summaryLabel, width - 56 - summaryWidth, 76);
+
+  // Eyebrow.
+  ctx.fillStyle = COLORS.paperFaint;
+  ctx.font = `500 13px ${MONO_STACK}`;
+  ctx.fillText("LOOKBOOK CONTACT SHEET · TRY-ON COMMERCE", 56, 116);
+
+  // Session summary line beneath eyebrow.
+  const outfitsLabel = sanitizeCanvasText(
+    `${input.outfits.length} outfit${input.outfits.length === 1 ? "" : "s"} in contact sheet`,
+    80,
+  );
+  ctx.fillStyle = COLORS.paper;
+  ctx.font = `500 13px ${MONO_STACK}`;
+  ctx.fillText(outfitsLabel, 56, 148);
+
+  // Outfit grid: up to 6 outfits, 3 columns × 2 rows.
+  const cardWidth = 432;
+  const cardHeight = 296;
+  const gapX = 24;
+  const gapY = 24;
+  const startX = 56;
+  const startY = 176;
+
+  const visible = input.outfits.slice(0, 6);
+  visible.forEach((outfit, index) => {
+    const col = index % 3;
+    const row = Math.floor(index / 3);
+    const cardX = startX + col * (cardWidth + gapX);
+    const cardY = startY + row * (cardHeight + gapY);
+    drawContactOutfit(
+      ctx,
+      cardX,
+      cardY,
+      cardWidth,
+      cardHeight,
+      outfit,
+      images[index],
+    );
+  });
+
+  // Footer.
+  ctx.strokeStyle = COLORS.border;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(56, height - 56);
+  ctx.lineTo(width - 56, height - 56);
+  ctx.stroke();
+
+  ctx.fillStyle = COLORS.paperFaint;
+  ctx.font = `500 12px ${MONO_STACK}`;
+  ctx.textAlign = "left";
+  ctx.fillText(
+    "FitProof Studio · AI-generated previews are illustrative only",
+    56,
+    height - 30,
+  );
+  const footerRight = "HACKTHEFASHION '26 · TRY-ON COMMERCE";
+  const footerRightWidth = ctx.measureText(footerRight).width;
+  ctx.fillText(footerRight, width - 56 - footerRightWidth, height - 30);
+}
+
+function drawContactOutfit(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  outfit: ContactSheetOutfit,
+  loaded: LoadedContactImage,
+): void {
+  // Card background.
+  fillRoundedRect(ctx, x, y, width, height, 12, COLORS.ink2, COLORS.border);
+
+  // Thumbnail area (left).
+  const thumbSize = 112;
+  const thumbX = x + 16;
+  const thumbY = y + 16;
+  fillRoundedRect(ctx, thumbX, thumbY, thumbSize, thumbSize, 8, COLORS.ink, null);
+  if (loaded.image !== null) {
+    ctx.save();
+    roundedRectPath(ctx, thumbX, thumbY, thumbSize, thumbSize, 8);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(loaded.image, thumbX, thumbY, thumbSize, thumbSize);
+    ctx.restore();
+    ctx.fillStyle = COLORS.paperFaint;
+    ctx.font = `500 11px ${MONO_STACK}`;
+    ctx.textAlign = "left";
+    ctx.fillText("PREVIEW", thumbX + 8, thumbY + thumbSize - 10);
+  } else {
+    // Honest placeholder when the image cannot be embedded.
+    ctx.fillStyle = COLORS.acid;
+    ctx.font = `600 64px ${SERIF_STACK}`;
+    ctx.textAlign = "center";
+    ctx.fillText("◐", thumbX + thumbSize / 2, thumbY + thumbSize / 2 + 22);
+    ctx.fillStyle = COLORS.paperMuted;
+    ctx.font = `500 11px ${MONO_STACK}`;
+    const note =
+      outfit.isDemo || loaded.status === "no-url"
+        ? loaded.status === "no-url"
+          ? "No image"
+          : "Demo mode — no image"
+        : "CORS blocked";
+    ctx.fillText(
+      sanitizeCanvasText(note, 26),
+      thumbX + thumbSize / 2,
+      thumbY + thumbSize / 2 + 60,
+    );
+    ctx.textAlign = "left";
+  }
+
+  // Metrics column (right of thumbnail).
+  const mx = thumbX + thumbSize + 16;
+  const mw = width - 16 - thumbSize - 16 - 16;
+
+  // Garment title.
+  ctx.fillStyle = COLORS.paper;
+  ctx.font = `600 17px ${SERIF_STACK}`;
+  ctx.fillText(
+    sanitizeCanvasText(outfit.garmentTitle, 44),
+    mx,
+    y + 34,
+  );
+
+  // Honest source badge.
+  const badgeLabel = LOOKBOOK_SOURCE_LABELS[outfit.source];
+  const badgeFill =
+    outfit.source === "demo"
+      ? COLORS.amber
+      : outfit.source === "live"
+        ? COLORS.acid
+        : COLORS.paper;
+  ctx.font = `700 11px ${MONO_STACK}`;
+  const badgeTextWidth = ctx.measureText(badgeLabel).width;
+  const badgeWidth = Math.ceil(badgeTextWidth) + 22;
+  const badgeHeight = 22;
+  fillRoundedRect(
+    ctx,
+    mx,
+    y + 50,
+    badgeWidth,
+    badgeHeight,
+    badgeHeight / 2,
+    badgeFill,
+    null,
+  );
+  ctx.fillStyle = COLORS.ink;
+  ctx.fillText(badgeLabel, mx + 11, y + 50 + 15);
+
+  // Title Quality Score.
+  ctx.fillStyle = COLORS.paperMuted;
+  ctx.font = `500 11px ${MONO_STACK}`;
+  ctx.fillText("TITLE QUALITY", mx, y + 82);
+  const qualityLabel = sanitizeCanvasText(`${outfit.qualityScore}/100`, 14);
+  ctx.fillStyle = COLORS.acid;
+  ctx.font = `600 15px ${SANS_STACK}`;
+  ctx.fillText(qualityLabel, mx, y + 102);
+
+  // Best latency.
+  ctx.fillStyle = COLORS.paperMuted;
+  ctx.font = `500 11px ${MONO_STACK}`;
+  ctx.fillText("BEST LATENCY", mx, y + 126);
+  ctx.fillStyle = COLORS.paper;
+  ctx.font = `600 14px ${MONO_STACK}`;
+  ctx.fillText(outfit.bestLatencyLabel, mx, y + 146);
+
+  // Pre-flight savings.
+  ctx.fillStyle = COLORS.paperMuted;
+  ctx.font = `500 11px ${MONO_STACK}`;
+  ctx.fillText("PRE-FLIGHT SAVED", mx + mw / 2, y + 126);
+  ctx.fillStyle = COLORS.paper;
+  ctx.font = `600 14px ${MONO_STACK}`;
+  ctx.fillText(outfit.preflightSavingsLabel, mx + mw / 2, y + 146);
+
+  // Cache hits.
+  ctx.fillStyle = COLORS.paperMuted;
+  ctx.font = `500 11px ${MONO_STACK}`;
+  ctx.fillText("CACHE HITS", mx + mw - 64, y + 126);
+  ctx.fillStyle = COLORS.paper;
+  ctx.font = `600 14px ${MONO_STACK}`;
+  ctx.fillText(String(outfit.cacheHitCount), mx + mw - 64, y + 146);
+}
+
+function contactSheetFilename(timestamp: number): string {
+  const date = contactSheetTimestampParts(timestamp)
+    .replace(/[^0-9-]/g, "")
+    .slice(0, 10) || "card";
+  return `fitproof-contact-sheet-${date}.png`;
+}
+
+function contactSheetToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise<Blob>((resolve, reject) => {
+    try {
+      canvas.toBlob((blob) => {
+        if (blob === null) {
+          reject(
+            new Error(
+              "The browser could not encode the lookbook contact sheet PNG.",
+            ),
+          );
+          return;
+        }
+        resolve(blob);
+      }, "image/png");
+    } catch (error) {
+      reject(error instanceof Error ? error : new Error("Contact sheet export failed."));
+    }
+  });
+}
+
+async function renderContactSheetAttempt(
+  input: ContactSheetInput,
+  images: readonly LoadedContactImage[],
+): Promise<{ ok: true; blob: Blob } | { ok: false; error: string }> {
+  if (typeof document === "undefined") {
+    return { ok: false, error: "Canvas 2D is unavailable in this browser." };
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = CONTACT_SHEET_WIDTH;
+  canvas.height = CONTACT_SHEET_HEIGHT;
+  const ctx = canvas.getContext("2d");
+  if (ctx === null) {
+    return { ok: false, error: "Canvas 2D is unavailable in this browser." };
+  }
+  try {
+    drawContactSheet(ctx, input, images);
+  } catch (error) {
+    return { ok: false, error: errorMessage(error) };
+  }
+  try {
+    const blob = await contactSheetToPngBlob(canvas);
+    return { ok: true, blob };
+  } catch (error) {
+    return { ok: false, error: errorMessage(error) };
+  }
+}
+
+/**
+ * Renders the contact sheet to a PNG Blob listing up to 6 grouped outfits.
+ * Thumbnails are embedded only when CORS allows taint-free canvas export
+ * (crossOrigin="anonymous"); otherwise each outfit renders clean typography +
+ * metrics and the canvas is never tainted, so no SecurityError surfaces to the
+ * caller.
+ */
+export async function renderContactSheetBlob(
+  input: ContactSheetInput,
+): Promise<ContactSheetOutcome> {
+  const visible = input.outfits.slice(0, 6);
+  const loaded = await Promise.all(
+    visible.map((outfit) =>
+      loadContactImage(outfit.resultImageUrl, outfit.isDemo),
+    ),
+  );
+  const filename = contactSheetFilename(input.timestamp);
+
+  const attempt = await renderContactSheetAttempt(input, loaded);
+  if (attempt.ok) {
+    const anyCorsBlocked = loaded.some((img) => img.status === "cors-blocked");
+    const anyNoUrl = loaded.some((img) => img.status === "no-url");
+    return {
+      blob: attempt.blob,
+      filename,
+      imageStatuses: loaded.map((img) => img.status),
+      note: anyCorsBlocked || anyNoUrl
+        ? "Some result images could not be embedded (CORS blocked or missing) and are shown as typography only."
+        : null,
+    };
+  }
+  throw new Error(attempt.error);
+}
+
+/**
+ * Renders and downloads the contact sheet PNG. triggerBlobDownload creates a
+ * temporary Object URL, clicks the download link, and revokes the URL in a
+ * finally block immediately after the click is dispatched.
+ */
+export async function saveContactSheetPng(
+  input: ContactSheetInput,
+): Promise<ContactSheetOutcome> {
+  // Stamp the real export time here (a lib module, not a render phase) so the
+  // filename reflects when the card was actually saved.
+  const stampedInput: ContactSheetInput = {
+    ...input,
+    timestamp: input.timestamp || Date.now(),
+  };
+  const outcome = await renderContactSheetBlob(stampedInput);
+  triggerBlobDownload(outcome.blob, outcome.filename);
+  return outcome;
+}

@@ -1,5 +1,10 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
 import { classNames } from "@/lib/format";
 import type { TimingsMs } from "@/lib/types";
+
+const REPLAY_DURATION_MS = 1400;
 
 type LatencyWaterfallProps = {
   timings: TimingsMs;
@@ -24,6 +29,23 @@ function formatRecordedMs(value: number | undefined): string {
   return `${Math.round(value * 10) / 10} ms`;
 }
 
+function stageForProgress(
+  progress: number,
+  preflightFraction: number,
+  uploadFraction: number,
+): "pre-flight" | "upload" | "generation" | "done" {
+  if (progress < preflightFraction) {
+    return "pre-flight";
+  }
+  if (progress < uploadFraction) {
+    return "upload";
+  }
+  if (progress < 1) {
+    return "generation";
+  }
+  return "done";
+}
+
 /**
  * Zero-dependency horizontal latency waterfall built from plain CSS bars.
  *
@@ -46,15 +68,72 @@ export function LatencyWaterfall({
   const hasPreflight =
     typeof timings.client_preflight === "number" &&
     Number.isFinite(timings.client_preflight);
-  const preflight = hasPreflight
-    ? recordedMs(timings.client_preflight)
-    : 0;
+  const preflight = hasPreflight ? recordedMs(timings.client_preflight) : 0;
   const overhead = Math.max(0, total - upload - generation);
   // Shared denominator; always >= 1 so no division by zero or NaN is possible.
   const scale = Math.max(total, preflight, upload + generation, 1);
-  const widthPercent = (value: number): number =>
+  const widthPercent = (value: number) =>
     Math.min(100, Math.max(0, (value / scale) * 100));
   const totalIsZero = total === 0 && upload === 0 && generation === 0;
+
+  // Replay state: animates a progress cursor across the recorded bars over
+  // ~1.4 s, updating the active stage label live.
+  const [replaying, setReplaying] = useState(false);
+  const [replayProgress, setReplayProgress] = useState(0);
+  const [activeStage, setActiveStage] = useState<
+    "pre-flight" | "upload" | "generation" | "done" | null
+  >(null);
+  const replayRef = useRef<number | null>(null);
+
+  // Combined timeline: pre-flight (client) followed by the server total.
+  // Progress 0..1 maps across pre-flight → upload → generation → done.
+  const timelineTotal = preflight + total;
+  const preflightFraction =
+    timelineTotal > 0 ? preflight / timelineTotal : 0;
+  const uploadFraction =
+    timelineTotal > 0 ? (preflight + upload) / timelineTotal : 0;
+
+
+  const stageLabelMap: Record<string, string> = {
+    "pre-flight": "Pre-flight",
+    upload: "Upload",
+    generation: "Generation",
+    done: "Done",
+  };
+
+  const startReplay = useCallback(() => {
+    if (totalIsZero || replaying) {
+      return;
+    }
+    setReplaying(true);
+    setReplayProgress(0);
+    setActiveStage("pre-flight");
+    const startTime = performance.now();
+    const loop = (now: number) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / REPLAY_DURATION_MS, 1);
+      setReplayProgress(progress);
+      setActiveStage(stageForProgress(progress, preflightFraction, uploadFraction));
+      if (progress < 1) {
+        replayRef.current = requestAnimationFrame(loop);
+      } else {
+        setReplaying(false);
+        setActiveStage("done");
+      }
+    };
+    replayRef.current = requestAnimationFrame(loop);
+  }, [replaying, totalIsZero, preflightFraction, uploadFraction]);
+
+  useEffect(() => {
+    return () => {
+      if (replayRef.current !== null) {
+        cancelAnimationFrame(replayRef.current);
+      }
+    };
+  }, []);
+
+  const activeStageLabel =
+    activeStage === null ? "" : stageLabelMap[activeStage];
 
   return (
     <figure
@@ -73,7 +152,44 @@ export function LatencyWaterfall({
         </span>
       </figcaption>
 
-      <div className="mt-2.5 space-y-2" aria-hidden="true">
+      {/* Replay control: animates a progress cursor across the recorded bars. */}
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={startReplay}
+          disabled={totalIsZero || replaying}
+          aria-label={totalIsZero ? "No data to replay" : "Replay waterfall"}
+          title={
+            totalIsZero
+              ? "0 ms cache hit — nothing to replay"
+              : "Animate a progress cursor across the recorded waterfall stages"
+          }
+          className={classNames(
+            "inline-flex h-6 items-center gap-1.5 rounded-sm border px-2 font-mono text-[9px] uppercase tracking-[0.14em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40",
+            replaying
+              ? "border-acid/50 bg-acid/10 text-acid cursor-wait"
+              : totalIsZero
+                ? "border-paper/20 text-paper/45"
+                : "border-paper/15 text-paper/60 hover:border-acid hover:text-acid",
+          )}
+        >
+          {replaying ? "Replaying…" : "Replay"}
+        </button>
+        {activeStage !== null && (
+          <span className="font-mono text-[9px] text-paper/60">
+            {activeStageLabel}
+          </span>
+        )}
+      </div>
+
+      <div className="mt-2.5 space-y-2 relative" aria-hidden="true">
+        {/* Replay cursor: sweeps left to right across the recorded bars. */}
+        {replaying && (
+          <div
+            className="absolute top-0 bottom-0 w-[2px] bg-acid"
+            style={{ left: `${replayProgress * 100}%` }}
+          />
+        )}
         <div>
           <div className="flex items-baseline justify-between gap-2 font-mono text-[9px] leading-4">
             <span className="text-paper/45">Pre-flight · client</span>
@@ -93,7 +209,6 @@ export function LatencyWaterfall({
             ) : null}
           </div>
         </div>
-
         <div>
           <div className="flex items-baseline justify-between gap-2 font-mono text-[9px] leading-4">
             <span className="text-paper/45">Total · server</span>
@@ -150,9 +265,7 @@ export function LatencyWaterfall({
             Upload
           </dt>
           {" "}
-          <dd className="text-paper/75">
-            {formatRecordedMs(timings.upload)}
-          </dd>
+          <dd className="text-paper/75">{formatRecordedMs(timings.upload)}</dd>
         </div>
         <div className="flex items-center gap-1">
           <dt className="flex items-center gap-1">
@@ -163,16 +276,12 @@ export function LatencyWaterfall({
             Generation
           </dt>
           {" "}
-          <dd className="text-paper/75">
-            {formatRecordedMs(timings.generation)}
-          </dd>
+          <dd className="text-paper/75">{formatRecordedMs(timings.generation)}</dd>
         </div>
         <div className="flex items-center gap-1">
           <dt>Total</dt>
           {" "}
-          <dd className="text-paper/75">
-            {formatRecordedMs(timings.total)}
-          </dd>
+          <dd className="text-paper/75">{formatRecordedMs(timings.total)}</dd>
         </div>
       </dl>
 

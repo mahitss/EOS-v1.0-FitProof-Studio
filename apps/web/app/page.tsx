@@ -26,6 +26,11 @@ import { UploadCard } from "@/components/upload-card";
 import { Badge, Panel, PanelHeading, type BadgeTone } from "@/components/ui";
 import { API_CONFIGURED } from "@/lib/api";
 import { classNames, isAbortError, safeHttpUrl } from "@/lib/format";
+import { formatLatencyMs } from "@/lib/session-metrics";
+import {
+  readSnapshotFromLocation,
+  type SnapshotSummary,
+} from "@/lib/snapshot";
 import {
   appendRunHistory,
   clearRunHistory,
@@ -119,6 +124,8 @@ export default function Home() {
   const [garment, setGarment] = useState<PreflightResult | null>(null);
   const [title, setTitle] = useState("");
   const [consent, setConsent] = useState(false);
+  const [snapshot, setSnapshot] = useState<SnapshotSummary | null>(null);
+  const [snapshotDismissed, setSnapshotDismissed] = useState(false);
   const [run, setRun] = useState<RunState>({ status: "idle" });
   const [statsRefreshToken, setStatsRefreshToken] = useState(0);
   const [history, setHistory] = useState<RunHistoryEntry[]>([]);
@@ -183,6 +190,23 @@ export default function Home() {
     // so SSR and the first client render agree.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is an external store that can only be read on the client after mount
     setWalkthroughDismissed(loadWalkthroughDismissed());
+  }, []);
+
+  useEffect(() => {
+    // Read a read-only session snapshot from the URL fragment (#snapshot=) on
+    // mount and whenever the hash changes (e.g. opening a shared snapshot
+    // link). Malformed or oversized payloads are rejected silently by the
+    // parser; no image bytes, URLs, or secrets are stored in the hash.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- URL fragment
+    // is an external store read on mount/hashchange; no cascading render.
+    const handleHashChange = () => {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSnapshot(readSnapshotFromLocation());
+    };
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSnapshot(readSnapshotFromLocation());
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
   }, []);
 
   useEffect(() => {
@@ -899,6 +923,44 @@ export default function Home() {
         </div>
       </header>
 
+      {snapshot !== null && !snapshotDismissed ? (
+        <div
+          className="mx-auto max-w-7xl px-5 py-4 sm:px-8"
+          role="status"
+          aria-live="polite"
+        >
+          <div
+            className="rounded-lg border border-paper/12 bg-paper/[0.04] p-3 sm:p-4"
+          >
+            <div className="flex items-start justify-between gap-2 mb-1.5">
+              <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-acid">
+                Shared snapshot (read-only)
+              </p>
+              <button
+                type="button"
+                onClick={() => setSnapshotDismissed(true)}
+                aria-label="Dismiss shared snapshot banner"
+                className="inline-flex h-6 shrink-0 items-center rounded-sm border border-paper/20 px-2 font-mono text-[9px] uppercase tracking-[0.14em] text-paper/60 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+              >
+                Dismiss
+              </button>
+            </div>
+            <p className="font-mono text-xs leading-5 text-paper/70 sm:text-sm">
+              Loaded run history snapshot —{" "}
+              {snapshot.runs} run{snapshot.runs === 1 ? "" : "s"}·{" "}
+              P50 {formatLatencyMs(snapshot.p50TotalMs)} · P95{" "}
+              {formatLatencyMs(snapshot.p95TotalMs)} · Credits saved{" "}
+              {snapshot.creditsSaved} · Mode: {snapshot.mode} · Generated{" "}
+              {new Date(snapshot.generatedAt ?? Date.now()).toISOString()}
+            </p>
+            <p className="mt-1 text-xs leading-5 text-paper/45">
+              This is read-only metadata only — no photos or image bytes are
+              shared, and no API calls are made from a snapshot link.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       <main id="top">
         {!walkthroughDismissed ? (
           <div className="mx-auto max-w-7xl px-5 pt-6 sm:px-8">
@@ -1217,7 +1279,7 @@ export default function Home() {
               </button>
             ) : null}
             <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-              M016.1 · Lookbook grid &amp; cache ledger
+              M017.1 · Contact sheet &amp; snapshot
             </p>
           </div>
         </div>
