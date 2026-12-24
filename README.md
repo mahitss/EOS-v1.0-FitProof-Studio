@@ -866,6 +866,38 @@ All dynamic values are escaped (`escapeHtml`) and every result URL passes `safeH
 - **Clear history** uses an inline 2-step confirmation: `Clear history` arms `Confirm clear`
   and `Cancel`, auto-cancels after 4 s, and never calls `window.confirm`.
 
+## Lookbook card, walkthrough & title breakdown (M014.1)
+
+### Guided judge walkthrough
+
+- A compact, non-blocking 3-step strip near the top of the Studio tracks live app state:
+  **Load a sample pair** (both photos ready), **Confirm 18+ consent** (only once the user
+  manually ticks it — never auto-checked), and **Run & inspect telemetry** (at least one
+  completed run in history). Each step shows a ✓/○ marker plus accessible state text.
+- **Dismiss** hides the strip and persists under the single localStorage key
+  `fitproof_walkthrough_dismissed_v1`. A subtle **Restart tour** button in the footer brings
+  it back and clears the key.
+
+### Save Lookbook Card (PNG)
+
+- Completed results expose **Save card (PNG)**, which draws a 1200×630 editorial card with
+  the native Canvas 2D API (system font stacks only): garment title, Title Quality Score,
+  honest source badge (`DEMO MODE` / `LIVE` / `CACHE HIT`), total latency in ms, pre-flight
+  savings in KB and %, and a UTC timestamp. Dynamic text is control-character-stripped and
+  truncated; Canvas `fillText` never interprets HTML.
+- The result image is loaded with `crossOrigin="anonymous"` and embedded only when it can
+  be drawn without tainting the canvas. If CORS blocks it or the image fails to load, the
+  card is re-rendered as a clean text-and-metrics card with an honest note — no
+  `SecurityError`. Export uses `canvas.toBlob` → temporary Object URL → click → immediate
+  `URL.revokeObjectURL` via the shared download helper.
+
+### Title Score Breakdown
+
+- Directly below the Title Quality Score, four compact pills — **Color**, **Fabric**,
+  **Cut**, **Garment** — reflect the live parsed/populated fields from `lib/title.ts`.
+  Each pill pairs ✓ (present) or ○ (missing) with an `aria-label` and title, so color is
+  never the only indicator.
+
 ## Security notes
 
 - `CLOTHSY_API_KEY` is server-only: it is read only in `apps/api`, has no `NEXT_PUBLIC_`

@@ -10,8 +10,15 @@ import {
   triggerBlobDownload,
 } from "@/lib/download";
 import { formatDuration, safeHttpUrl } from "@/lib/format";
+import type { PreflightSavings } from "@/lib/history";
+import { saveLookbookCardPng } from "@/lib/lookbook-card";
 import type { RunFailure, RunState } from "@/lib/run";
 import type { CompleteEvent, TryOnEvent } from "@/lib/types";
+
+export type ResultLookbookInfo = {
+  garmentTitle: string;
+  preflightSavings: PreflightSavings | null;
+};
 
 type ResultPanelProps = {
   run: RunState;
@@ -20,6 +27,8 @@ type ResultPanelProps = {
   onRetry: () => void;
   /** Epoch ms when the current live result finished; enables the expiry countdown. */
   completedAt?: number | null;
+  /** Snapshot of the completed run's title and pre-flight savings for the Lookbook card. */
+  lookbook?: ResultLookbookInfo | null;
 };
 
 type BadgeItem = { tone: BadgeTone; label: string };
@@ -180,10 +189,12 @@ function CompleteView({
   result,
   personPreviewUrl,
   completedAt,
+  lookbook,
 }: {
   result: CompleteEvent;
   personPreviewUrl: string | null;
   completedAt?: number | null;
+  lookbook?: ResultLookbookInfo | null;
 }) {
   const liveUrl = safeHttpUrl(result.result_url);
   const isLiveImage = !result.is_demo && liveUrl !== null;
@@ -195,6 +206,8 @@ function CompleteView({
   const [now, setNow] = useState<number>(() => Date.now());
   const [saveBusy, setSaveBusy] = useState(false);
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
+  const [cardBusy, setCardBusy] = useState(false);
+  const [cardStatus, setCardStatus] = useState<string | null>(null);
 
   useEffect(() => {
     if (!hasLiveUrl || !hasTimestamp) {
@@ -242,6 +255,54 @@ function CompleteView({
       setSaveBusy(false);
     }
   }
+
+  async function handleSaveCardPng(): Promise<void> {
+    if (cardBusy) {
+      return;
+    }
+    setCardBusy(true);
+    setCardStatus(null);
+    const exportTimestamp =
+      hasTimestamp && typeof completedAt === "number" ? completedAt : Date.now();
+    try {
+      const outcome = await saveLookbookCardPng({
+        garmentTitle: lookbook?.garmentTitle ?? "",
+        isDemo: result.is_demo,
+        cacheHit: result.cache_hit,
+        totalLatencyMs: result.timings_ms.total,
+        preflightSavings: lookbook?.preflightSavings ?? null,
+        timestamp: exportTimestamp,
+        resultImageUrl: result.is_demo ? null : liveUrl,
+      });
+      const detail = outcome.imageIncluded
+        ? "result image included"
+        : `text + metrics only — ${outcome.note ?? "no result image"}`;
+      setCardStatus(
+        `Saved ${outcome.filename} (1200×630 PNG, ${detail}).`,
+      );
+    } catch (error) {
+      setCardStatus(
+        error instanceof Error && error.message
+          ? `Card export failed: ${error.message}`
+          : "Card export failed.",
+      );
+    } finally {
+      setCardBusy(false);
+    }
+  }
+
+  const saveCardButton = (
+    <button
+      type="button"
+      onClick={() => void handleSaveCardPng()}
+      disabled={cardBusy}
+      aria-busy={cardBusy}
+      title="Download a 1200×630 editorial lookbook card as PNG (rendered in your browser)"
+      className="inline-flex h-9 items-center rounded-sm border border-acid/60 bg-acid/[0.06] px-4 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-acid transition-colors hover:bg-acid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-wait disabled:opacity-60"
+    >
+      {cardBusy ? "Rendering…" : "Save card (PNG)"}
+    </button>
+  );
 
   const badges: BadgeItem[] = [];
   if (isLiveImage) {
@@ -336,6 +397,7 @@ function CompleteView({
               >
                 {saveBusy ? "Preparing…" : "Save / Open Result"}
               </button>
+              {saveCardButton}
               <a
                 href={liveUrl}
                 target="_blank"
@@ -364,6 +426,22 @@ function CompleteView({
             logs if this repeats.
           </div>
         )}
+        {!(isLiveImage && liveUrl !== null) ? (
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            {saveCardButton}
+            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-paper/35">
+              1200×630 PNG · rendered locally
+            </span>
+          </div>
+        ) : null}
+        {cardStatus !== null ? (
+          <p
+            role="status"
+            className="mt-2 break-words text-xs leading-5 text-paper/50"
+          >
+            {cardStatus}
+          </p>
+        ) : null}
       </div>
 
       <dl className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-paper/10 pt-3 font-mono text-[11px] text-paper/40">
@@ -566,6 +644,7 @@ export function ResultPanel({
   canRetry,
   onRetry,
   completedAt = null,
+  lookbook = null,
 }: ResultPanelProps) {
   if (run.status === "idle") {
     return <IdleState />;
@@ -604,6 +683,7 @@ export function ResultPanel({
           result={run.result}
           personPreviewUrl={personPreviewUrl}
           completedAt={completedAt}
+          lookbook={lookbook}
         />
       ) : null}
 

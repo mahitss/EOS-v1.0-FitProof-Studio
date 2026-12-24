@@ -2,8 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackendStatus } from "@/components/backend-status";
+import {
+  JudgeWalkthrough,
+  loadWalkthroughDismissed,
+  saveWalkthroughDismissed,
+} from "@/components/judge-walkthrough";
 import { PrivacyProof } from "@/components/privacy-proof";
-import { ResultPanel } from "@/components/result-panel";
+import { ResultPanel, type ResultLookbookInfo } from "@/components/result-panel";
 import { RunHistory, type BenchmarkControl } from "@/components/run-history";
 import { ShortcutsModal } from "@/components/shortcuts-modal";
 import {
@@ -125,6 +130,7 @@ export default function Home() {
   const [backendMode, setBackendMode] = useState<ApiMode | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
+  const [walkthroughDismissed, setWalkthroughDismissed] = useState(false);
   // Bumped on Reset studio to remount the upload cards, sample gallery and
   // title builder so their internal state (errors, pending preflight, direct
   // edit fields) starts fresh.
@@ -155,6 +161,13 @@ export default function Home() {
     historyRef.current = loaded;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is an external store that can only be read on the client after mount
     setHistory(loaded);
+  }, []);
+
+  useEffect(() => {
+    // Walkthrough dismissal is persisted in localStorage; read it after mount
+    // so SSR and the first client render agree.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is an external store that can only be read on the client after mount
+    setWalkthroughDismissed(loadWalkthroughDismissed());
   }, []);
 
   useEffect(() => {
@@ -246,7 +259,43 @@ export default function Home() {
     setStudioResetToken((value) => value + 1);
   }
 
+  function handleDismissWalkthrough(): void {
+    setWalkthroughDismissed(true);
+    saveWalkthroughDismissed(true);
+  }
+
+  function handleRestartWalkthrough(): void {
+    setWalkthroughDismissed(false);
+    saveWalkthroughDismissed(false);
+  }
+
   const titleCheck = validateGarmentTitle(title);
+  const activeRunEntry =
+    resultCompletedAt === null
+      ? null
+      : (history.find((entry) => entry.timestamp === resultCompletedAt) ??
+        null);
+  const fallbackPreflightSavings =
+    person !== null && garment !== null
+      ? {
+          originalBytes: person.originalBytes + garment.originalBytes,
+          optimizedBytes: person.optimizedBytes + garment.optimizedBytes,
+          savedBytes: Math.max(
+            0,
+            person.originalBytes +
+              garment.originalBytes -
+              (person.optimizedBytes + garment.optimizedBytes),
+          ),
+        }
+      : null;
+  const lookbookInfo: ResultLookbookInfo | null =
+    run.status === "complete"
+      ? {
+          garmentTitle: activeRunEntry?.garmentTitle ?? titleCheck.title,
+          preflightSavings:
+            activeRunEntry?.preflightSavings ?? fallbackPreflightSavings,
+        }
+      : null;
   const streaming = run.status === "streaming";
   const busy = streaming || benchmark.running;
   const inputsReady =
@@ -757,6 +806,16 @@ export default function Home() {
       </header>
 
       <main id="top">
+        {!walkthroughDismissed ? (
+          <div className="mx-auto max-w-7xl px-5 pt-6 sm:px-8">
+            <JudgeWalkthrough
+              sampleReady={person !== null && garment !== null}
+              consentConfirmed={consent}
+              runCompleted={history.length > 0}
+              onDismiss={handleDismissWalkthrough}
+            />
+          </div>
+        ) : null}
         <section className="mx-auto max-w-7xl px-5 pb-10 pt-10 sm:px-8 sm:pt-14">
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:items-end">
             <div>
@@ -989,6 +1048,7 @@ export default function Home() {
                 canRetry={canGenerate}
                 onRetry={() => void runTryOn()}
                 completedAt={resultCompletedAt}
+                lookbook={lookbookInfo}
               />
             </Panel>
           </div>
@@ -1017,9 +1077,22 @@ export default function Home() {
             FitProof Studio — try-on commerce preview. Live previews are
             AI-generated and illustrative only.
           </p>
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-            M013.1 · Resilience &amp; privacy
-          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {walkthroughDismissed ? (
+              <button
+                type="button"
+                onClick={handleRestartWalkthrough}
+                data-restart-walkthrough="true"
+                title="Bring back the 3-step guided judge walkthrough"
+                className="font-mono text-[10px] uppercase tracking-[0.16em] text-paper/45 underline decoration-paper/20 underline-offset-4 transition-colors hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+              >
+                Restart tour
+              </button>
+            ) : null}
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
+              M014.1 · Lookbook &amp; walkthrough
+            </p>
+          </div>
         </div>
       </footer>
       <ShortcutsModal open={shortcutsOpen} onClose={closeShortcuts} />
