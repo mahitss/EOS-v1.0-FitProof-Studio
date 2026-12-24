@@ -2,6 +2,37 @@ import { formatBytes } from "./format";
 
 export type ImageMime = "image/jpeg" | "image/png";
 
+export type QualitySignalCode =
+  | "sharp"
+  | "well_lit"
+  | "too_dark"
+  | "blown_out"
+  | "blurry"
+  | "framing";
+
+export type QualitySignal = {
+  code: QualitySignalCode;
+  level: "ok" | "warn";
+  label: string;
+  detail: string;
+};
+
+/**
+ * Deterministic, advisory diagnostics computed from the already-decoded canvas
+ * pixels. None of these values ever block an upload.
+ */
+export type QualityDiagnostics = {
+  /** Mean Rec. 709 luminance over the analysis thumbnail, 0–255. */
+  meanLuminance: number;
+  /** Variance of the 4-neighbour Laplacian response on the grayscale thumbnail. */
+  laplacianVariance: number;
+  /** Original width / height after EXIF orientation is applied. */
+  aspectRatio: number;
+  analyzedWidth: number;
+  analyzedHeight: number;
+  signals: QualitySignal[];
+};
+
 export type PreflightResult = {
   /** Optimized bytes that will actually be uploaded. */
   blob: Blob;
@@ -20,6 +51,8 @@ export type PreflightResult = {
   transparencyFlattened: boolean;
   /** Time spent in the browser optimizing this image. */
   clientPreflightMs: number;
+  /** Advisory quality signals, or null if pixel analysis was unavailable. */
+  quality: QualityDiagnostics | null;
 };
 
 export type PreflightErrorCode =
@@ -42,6 +75,21 @@ export class PreflightError extends Error {
 
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 export const MAX_IMAGE_DIMENSION = 1536;
+
+// Quality diagnostics thresholds (documented in README). Luminance is a 0–255
+// Rec. 709 mean on a grayscale thumbnail whose longest edge is 256 px.
+export const QUALITY_DARK_LUMINANCE_THRESHOLD = 45;
+export const QUALITY_BRIGHT_LUMINANCE_THRESHOLD = 220;
+/**
+ * Blur threshold: variance of the Laplacian on the 256 px analysis thumbnail.
+ * Lower means less edge detail. Calibrated so typical in-focus photos pass
+ * while clearly defocused frames trigger the advisory warning.
+ */
+export const QUALITY_BLUR_VARIANCE_THRESHOLD = 12;
+/** Aspect ratios outside this range are poor fits for upper/full-body try-on. */
+export const QUALITY_MIN_ASPECT_RATIO = 0.4;
+export const QUALITY_MAX_ASPECT_RATIO = 2;
+const QUALITY_ANALYSIS_MAX_EDGE = 256;
 
 // Leave headroom under the API's 4 MB per-image limit for multipart framing.
 const TARGET_OUTPUT_BYTES = 3_700_000;
@@ -292,6 +340,149 @@ async function encodeToBudget(
   );
 }
 
+function roundTo(value: number, digits: number): number {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+}
+
+/**
+ * Analyzes brightness, edge detail (blur) and framing from canvas pixels.
+ * Returns null instead of throwing so a diagnostics failure never blocks the
+ * upload path.
+ */
+function analyzeImageQuality(
+  source: CanvasImageSource,
+  originalWidth: number,
+  originalHeight: number,
+): QualityDiagnostics | null {
+  try {
+    const scale = Math.min(
+      1,
+      QUALITY_ANALYSIS_MAX_EDGE / Math.max(originalWidth, originalHeight),
+    );
+    const width = Math.max(1, Math.round(originalWidth * scale));
+    const height = Math.max(1, Math.round(originalHeight * scale));
+
+    const { ctx } = createSurface(width, height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(source, 0, 0, width, height);
+    const { data } = ctx.getImageData(0, 0, width, height);
+
+    const gray = new Float64Array(width * height);
+    let luminanceSum = 0;
+    for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
+      // Rec. 709 luma on the decoded sRGB values (alpha ignored on purpose;
+      // transparent pixels are treated as black, matching the canvas matte).
+      const luma = 0.2126 * data[p] + 0.7152 * data[p + 1] + 0.0722 * data[p + 2];
+      gray[i] = luma;
+      luminanceSum += luma;
+    }
+    const rawMeanLuminance = gray.length > 0 ? luminanceSum / gray.length : 0;
+
+    // 4-neighbour Laplacian over interior pixels; variance measures edge
+    // energy — a defocused or low-detail frame produces a small variance.
+    let laplacianSum = 0;
+    let laplacianSqSum = 0;
+    let laplacianCount = 0;
+    if (width >= 3 && height >= 3) {
+      for (let y = 1; y < height - 1; y++) {
+        const row = y * width;
+        for (let x = 1; x < width - 1; x++) {
+          const idx = row + x;
+          const lap =
+            4 * gray[idx] -
+            gray[idx - width] -
+            gray[idx + width] -
+            gray[idx - 1] -
+            gray[idx + 1];
+          laplacianSum += lap;
+          laplacianSqSum += lap * lap;
+          laplacianCount += 1;
+        }
+      }
+    }
+    let rawLaplacianVariance = 0;
+    if (laplacianCount > 0) {
+      const mean = laplacianSum / laplacianCount;
+      rawLaplacianVariance = Math.max(
+        0,
+        laplacianSqSum / laplacianCount - mean * mean,
+      );
+    }
+
+    const rawAspectRatio = originalWidth / originalHeight;
+    const meanLuminance = roundTo(rawMeanLuminance, 1);
+    const laplacianVariance = roundTo(rawLaplacianVariance, 1);
+    const brightLabel = Math.round(meanLuminance);
+    const detailLabel = laplacianVariance.toFixed(1);
+    const signals: QualitySignal[] = [];
+
+    if (rawLaplacianVariance < QUALITY_BLUR_VARIANCE_THRESHOLD) {
+      signals.push({
+        code: "blurry",
+        level: "warn",
+        label: "Blurry",
+        detail: `Low edge detail (variance ${detailLabel}). Hold steady, focus on the subject and retake.`,
+      });
+    } else {
+      signals.push({
+        code: "sharp",
+        level: "ok",
+        label: "Sharp",
+        detail: "Enough edge detail for try-on.",
+      });
+    }
+
+    if (rawMeanLuminance < QUALITY_DARK_LUMINANCE_THRESHOLD) {
+      signals.push({
+        code: "too_dark",
+        level: "warn",
+        label: "Too dark",
+        detail: `Mean brightness ${brightLabel}/255 is under ${QUALITY_DARK_LUMINANCE_THRESHOLD}. Add front light and retake.`,
+      });
+    } else if (rawMeanLuminance > QUALITY_BRIGHT_LUMINANCE_THRESHOLD) {
+      signals.push({
+        code: "blown_out",
+        level: "warn",
+        label: "Blown out",
+        detail: `Mean brightness ${brightLabel}/255 is over ${QUALITY_BRIGHT_LUMINANCE_THRESHOLD}. Reduce glare or backlight and retake.`,
+      });
+    } else {
+      signals.push({
+        code: "well_lit",
+        level: "ok",
+        label: "Well-lit",
+        detail: `Mean brightness ${brightLabel}/255.`,
+      });
+    }
+
+    if (
+      rawAspectRatio < QUALITY_MIN_ASPECT_RATIO ||
+      rawAspectRatio > QUALITY_MAX_ASPECT_RATIO
+    ) {
+      const shape = rawAspectRatio < QUALITY_MIN_ASPECT_RATIO ? "tall" : "wide";
+      signals.push({
+        code: "framing",
+        level: "warn",
+        label: "Check framing",
+        detail: `Unusually ${shape} crop (${originalWidth}×${originalHeight}, ratio ${roundTo(rawAspectRatio, 2)}). Use a portrait photo showing the whole subject.`,
+      });
+    }
+
+    return {
+      meanLuminance,
+      laplacianVariance,
+      aspectRatio: roundTo(rawAspectRatio, 2),
+      analyzedWidth: width,
+      analyzedHeight: height,
+      signals,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function buildOutputName(originalName: string, outputType: ImageMime): string {
   const withoutExtension = originalName.replace(/\.[^./\\]+$/, "");
   const safeBase =
@@ -347,6 +538,8 @@ export async function optimizeImage(file: File): Promise<PreflightResult> {
     const targetHeight = Math.max(1, Math.round(originalHeight * scale));
 
     const encoded = await encodeToBudget(source, sourceType, targetWidth, targetHeight);
+    // Advisory only: runs on the already-decoded source and never throws.
+    const quality = analyzeImageQuality(source, originalWidth, originalHeight);
     const optimizedBytes = encoded.blob.size;
     const clientPreflightMs = Math.max(0, Math.round(performance.now() - startedAt));
 
@@ -365,6 +558,7 @@ export async function optimizeImage(file: File): Promise<PreflightResult> {
       transparencyFlattened:
         sourceType === "image/png" && encoded.outputType === "image/jpeg",
       clientPreflightMs,
+      quality,
     };
   } finally {
     decoded?.release();

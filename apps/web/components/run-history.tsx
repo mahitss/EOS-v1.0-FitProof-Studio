@@ -1,0 +1,493 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Badge, type BadgeTone } from "@/components/ui";
+import {
+  formatBytes,
+  formatDuration,
+  safeHttpUrl,
+  classNames,
+} from "@/lib/format";
+import {
+  runSourceLabel,
+  type RunHistoryEntry,
+  type RunSourceLabel,
+} from "@/lib/history";
+import {
+  buildTelemetryJson,
+  buildTelemetryMarkdown,
+  downloadTextFile,
+  telemetryFilename,
+} from "@/lib/telemetry-export";
+
+type RunHistoryProps = {
+  runs: RunHistoryEntry[];
+  onClear: () => void;
+};
+
+const SOURCE_BADGES: Record<RunSourceLabel, { tone: BadgeTone; label: string }> = {
+  demo: { tone: "amber", label: "demo" },
+  live: { tone: "acid", label: "live" },
+  cache_hit: { tone: "neutral", label: "cache_hit" },
+};
+
+function formatUtcTimestamp(timestamp: number): string {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) {
+    return "Unknown time";
+  }
+  return `${date.toISOString().slice(0, 19).replace("T", " ")} UTC`;
+}
+
+function formatSignedNumber(delta: number): string {
+  const rounded = Math.round(delta * 10) / 10;
+  if (rounded === 0) {
+    return "0";
+  }
+  return `${rounded > 0 ? "+" : ""}${rounded}`;
+}
+
+function formatSignedMs(delta: number): string {
+  const value = formatSignedNumber(delta);
+  return value === "0" ? "0 ms" : `${value} ms`;
+}
+
+function describeTitleDiff(
+  a: RunHistoryEntry,
+  b: RunHistoryEntry,
+): { same: boolean; text: string } {
+  const titleA = a.garmentTitle.trim();
+  const titleB = b.garmentTitle.trim();
+  if (titleA === titleB) {
+    return { same: true, text: `Same title: ${titleA}` };
+  }
+  return { same: false, text: `A: ${titleA} → B: ${titleB}` };
+}
+
+function ResultImage({
+  src,
+  alt,
+  className,
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <div className="flex h-full w-full items-center justify-center px-2 text-center text-[11px] leading-4 text-paper/40">
+        Result image unavailable — the link may have expired.
+      </div>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- external Clothsy result URL is not compatible with next/image optimization
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setFailed(true)}
+      className={className}
+    />
+  );
+}
+
+function AbComparisonDrawer({
+  a,
+  b,
+  onClose,
+}: {
+  a: RunHistoryEntry;
+  b: RunHistoryEntry;
+  onClose: () => void;
+}) {
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    closeButtonRef.current?.focus();
+    function handleKeyDown(event: KeyboardEvent): void {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  const titleDiff = describeTitleDiff(a, b);
+  const latencyDelta = b.timingsMs.total - a.timingsMs.total;
+  const creditsDelta = b.creditsUsed - a.creditsUsed;
+  const pair: Array<{ label: "A" | "B"; run: RunHistoryEntry }> = [
+    { label: "A", run: a },
+    { label: "B", run: b },
+  ];
+
+  return (
+    <aside
+      role="region"
+      aria-label="A/B comparison"
+      className="fixed inset-x-3 bottom-3 z-40 max-h-[85vh] overflow-y-auto rounded-lg border border-acid/35 bg-ink-2 shadow-2xl shadow-black/70 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[46rem] sm:max-w-[calc(100vw-3rem)]"
+    >
+      <div className="flex items-start justify-between gap-3 border-b border-paper/10 px-4 py-3 sm:px-5">
+        <div className="min-w-0">
+          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-acid">
+            A/B comparison
+          </p>
+          <h3 className="mt-1 font-display text-xl leading-tight text-paper sm:text-2xl">
+            Run A vs Run B
+          </h3>
+        </div>
+        <button
+          ref={closeButtonRef}
+          type="button"
+          onClick={onClose}
+          className="inline-flex h-8 shrink-0 items-center rounded-sm border border-paper/20 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/70 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+        >
+          Close
+        </button>
+      </div>
+
+      <div className="space-y-4 p-4 sm:p-5">
+        <dl className="grid gap-px overflow-hidden rounded-md border border-paper/10 bg-paper/10 sm:grid-cols-3">
+          <div className="min-w-0 bg-ink px-3 py-2.5">
+            <dt className="font-mono text-[9px] uppercase tracking-[0.18em] text-paper/40">
+              Title diff
+            </dt>
+            <dd className="mt-1 break-words text-sm leading-5 text-paper/85">
+              {titleDiff.text}
+            </dd>
+          </div>
+          <div className="min-w-0 bg-ink px-3 py-2.5">
+            <dt className="font-mono text-[9px] uppercase tracking-[0.18em] text-paper/40">
+              Latency delta (B - A)
+            </dt>
+            <dd className="mt-1 font-display text-xl leading-none text-acid">
+              {formatSignedMs(latencyDelta)}
+            </dd>
+            <dd className="mt-1 font-mono text-[10px] leading-4 text-paper/40">
+              A {formatDuration(a.timingsMs.total)} · B{" "}
+              {formatDuration(b.timingsMs.total)}
+            </dd>
+          </div>
+          <div className="min-w-0 bg-ink px-3 py-2.5">
+            <dt className="font-mono text-[9px] uppercase tracking-[0.18em] text-paper/40">
+              Credits used
+            </dt>
+            <dd className="mt-1 font-display text-xl leading-none text-paper">
+              A {a.creditsUsed} · B {b.creditsUsed}
+            </dd>
+            <dd className="mt-1 font-mono text-[10px] leading-4 text-paper/40">
+              delta {formatSignedNumber(creditsDelta)}
+            </dd>
+          </div>
+        </dl>
+
+        <div className="grid grid-cols-2 gap-3">
+          {pair.map(({ label, run }) => {
+            const source = runSourceLabel(run);
+            const badge = SOURCE_BADGES[source];
+            const liveUrl =
+              run.mode === "live" ? safeHttpUrl(run.resultUrl) : null;
+            const preflightMs = run.timingsMs.client_preflight;
+            return (
+              <div
+                key={`${label}-${run.id}`}
+                className="min-w-0 rounded-md border border-paper/10 bg-ink p-3"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-acid/50 bg-acid/10 font-mono text-[10px] font-semibold text-acid">
+                    {label}
+                  </span>
+                  <Badge tone={badge.tone}>{badge.label}</Badge>
+                  {run.cacheHit ? (
+                    <Badge tone="outline">mode: {run.mode}</Badge>
+                  ) : null}
+                </div>
+                <p className="mt-2 break-words text-sm font-medium leading-5 text-paper">
+                  {run.garmentTitle}
+                </p>
+                <p className="mt-0.5 font-mono text-[10px] leading-4 text-paper/40">
+                  {formatUtcTimestamp(run.timestamp)}
+                </p>
+
+                <div className="mt-2 aspect-[4/5] overflow-hidden rounded-sm border border-paper/10 bg-ink-3">
+                  {liveUrl !== null ? (
+                    <ResultImage
+                      key={liveUrl}
+                      src={liveUrl}
+                      alt={`Run ${label} AI try-on result for ${run.garmentTitle}`}
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <div className="flex h-full flex-col items-center justify-center gap-1 px-2 text-center">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-paper/35">
+                        {run.mode === "demo"
+                          ? "Demo run · no image"
+                          : "No result URL"}
+                      </span>
+                      <span className="text-[11px] leading-4 text-paper/40">
+                        No live result image is available — nothing is
+                        fabricated.
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {liveUrl !== null ? (
+                  <a
+                    href={liveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 inline-block font-mono text-[10px] uppercase tracking-[0.14em] text-acid underline underline-offset-4 transition-colors hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+                  >
+                    Open result ↗
+                  </a>
+                ) : null}
+
+                <dl className="mt-3 space-y-1 border-t border-paper/10 pt-2 font-mono text-[10px] leading-4">
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-paper/40">latency</dt>
+                    <dd className="text-right text-paper/75">
+                      {formatDuration(run.timingsMs.total)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-paper/40">upload</dt>
+                    <dd className="text-right text-paper/75">
+                      {formatDuration(run.timingsMs.upload)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-paper/40">generation</dt>
+                    <dd className="text-right text-paper/75">
+                      {formatDuration(run.timingsMs.generation)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-paper/40">pre-flight</dt>
+                    <dd className="text-right text-paper/75">
+                      {preflightMs !== undefined
+                        ? formatDuration(preflightMs)
+                        : "n/a"}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-paper/40">credits</dt>
+                    <dd className="text-right text-paper/75">
+                      {run.creditsUsed}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-paper/40">cache_hit</dt>
+                    <dd className="text-right text-paper/75">
+                      {String(run.cacheHit)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-paper/40">pre-flight saved</dt>
+                    <dd className="text-right text-paper/75">
+                      {formatBytes(run.preflightSavings.savedBytes)}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            );
+          })}
+        </div>
+
+        <p className="text-[11px] leading-4 text-paper/40">
+          Metadata only — photos and image bytes are never stored in history.
+          Side-by-side images load from the API&apos;s live result URL when one
+          is present.
+        </p>
+      </div>
+    </aside>
+  );
+}
+
+export function RunHistory({ runs, onClear }: RunHistoryProps) {
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [lastExport, setLastExport] = useState<string | null>(null);
+  const closeComparison = useCallback(() => setSelectedIds([]), []);
+
+  const activeSelection = selectedIds
+    .map((id) => runs.find((run) => run.id === id))
+    .filter((run): run is RunHistoryEntry => run !== undefined)
+    .slice(0, 2);
+  const selectionFull = activeSelection.length >= 2;
+
+  function toggleSelection(id: string): void {
+    setSelectedIds((previous) => {
+      const current = previous
+        .filter((selectedId) => runs.some((run) => run.id === selectedId))
+        .slice(0, 2);
+      if (current.includes(id)) {
+        return current.filter((selectedId) => selectedId !== id);
+      }
+      if (current.length >= 2) {
+        return current;
+      }
+      return [...current, id];
+    });
+  }
+
+  function handleExport(format: "json" | "md"): void {
+    const now = new Date();
+    if (format === "json") {
+      const filename = telemetryFilename("json", now);
+      downloadTextFile(
+        filename,
+        buildTelemetryJson(runs, now),
+        "application/json;charset=utf-8",
+      );
+      setLastExport(`Exported ${filename}`);
+      return;
+    }
+    const filename = telemetryFilename("md", now);
+    downloadTextFile(
+      filename,
+      buildTelemetryMarkdown(runs, now),
+      "text/markdown;charset=utf-8",
+    );
+    setLastExport(`Exported ${filename}`);
+  }
+
+  function handleClear(): void {
+    setSelectedIds([]);
+    setLastExport(null);
+    onClear();
+  }
+
+  const selectionHint =
+    activeSelection.length === 2
+      ? "2 selected — A/B comparison open."
+      : activeSelection.length === 1
+        ? "1 of 2 selected — pick one more run to compare."
+        : "Select any 2 runs to open A/B comparison (first is A, second is B).";
+
+  return (
+    <div className="p-5 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper/45">
+          {runs.length} / 20 runs saved
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => handleExport("json")}
+            disabled={runs.length === 0}
+            className="inline-flex h-8 items-center rounded-sm border border-paper/20 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/75 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Export JSON
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport("md")}
+            disabled={runs.length === 0}
+            className="inline-flex h-8 items-center rounded-sm border border-paper/20 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/75 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Export Markdown
+          </button>
+          <button
+            type="button"
+            onClick={handleClear}
+            disabled={runs.length === 0}
+            className="inline-flex h-8 items-center rounded-sm border border-paper/15 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/55 transition-colors hover:border-coral/50 hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Clear history
+          </button>
+        </div>
+      </div>
+
+      <p className="mt-2 text-xs leading-5 text-paper/45" aria-live="polite">
+        {selectionHint}
+        {lastExport !== null ? ` ${lastExport}.` : ""}
+      </p>
+
+      {runs.length === 0 ? (
+        <p className="mt-4 rounded-md border border-dashed border-paper/15 bg-paper/[0.02] px-4 py-6 text-center text-sm leading-6 text-paper/50">
+          No completed runs yet. Finish a try-on to record its metadata here —
+          stored in this browser only, never photos or image bytes.
+        </p>
+      ) : (
+        <ul className="mt-4 grid gap-2.5" aria-label="Completed runs">
+          {runs.map((run) => {
+            const source = runSourceLabel(run);
+            const badge = SOURCE_BADGES[source];
+            const selectedIndex = activeSelection.findIndex(
+              (item) => item.id === run.id,
+            );
+            const selected = selectedIndex >= 0;
+            const unavailable = selectionFull && !selected;
+            return (
+              <li key={run.id}>
+                <button
+                  type="button"
+                  onClick={() => toggleSelection(run.id)}
+                  aria-pressed={selected}
+                  disabled={unavailable}
+                  title={
+                    unavailable
+                      ? "Two runs are already selected — deselect one to choose another."
+                      : undefined
+                  }
+                  className={classNames(
+                    "w-full rounded-md border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid",
+                    selected
+                      ? "border-acid/45 bg-acid/[0.05]"
+                      : "border-paper/10 bg-ink hover:border-paper/35",
+                    unavailable && "cursor-not-allowed opacity-45",
+                  )}
+                >
+                  <div className="flex items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className={classNames(
+                        "mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-mono text-[10px] font-semibold",
+                        selected
+                          ? "border-acid bg-acid text-ink"
+                          : "border-paper/20 text-paper/40",
+                      )}
+                    >
+                      {selected ? (selectedIndex === 0 ? "A" : "B") : "+"}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone={badge.tone}>{badge.label}</Badge>
+                        {run.cacheHit ? (
+                          <Badge tone="outline">mode: {run.mode}</Badge>
+                        ) : null}
+                        <span className="font-mono text-[10px] leading-4 text-paper/40">
+                          {formatUtcTimestamp(run.timestamp)}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 break-words text-sm font-medium leading-5 text-paper">
+                        {run.garmentTitle}
+                      </p>
+                      <p className="mt-1 break-words font-mono text-[10px] leading-4 text-paper/45">
+                        {formatDuration(run.timingsMs.total)} total ·{" "}
+                        {run.creditsUsed} credit
+                        {run.creditsUsed === 1 ? "" : "s"} used · pre-flight
+                        saved {formatBytes(run.preflightSavings.savedBytes)}
+                        {run.resultUrl.length > 0 ? " · result image available" : " · no result image"}
+                      </p>
+                    </div>
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {activeSelection.length === 2 ? (
+        <AbComparisonDrawer
+          key={`${activeSelection[0].id}-${activeSelection[1].id}`}
+          a={activeSelection[0]}
+          b={activeSelection[1]}
+          onClose={closeComparison}
+        />
+      ) : null}
+    </div>
+  );
+}

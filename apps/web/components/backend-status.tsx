@@ -10,10 +10,16 @@ import {
 
 type ConnectionState =
   | { kind: "checking" }
+  | { kind: "waking"; elapsedSeconds: number }
   | { kind: "connected"; mode: HealthPayload["mode"] }
   | { kind: "unreachable"; reason: string };
 
-const REQUEST_TIMEOUT_MS = 5000;
+// Free hosts such as Render sleep after inactivity and can take up to a minute
+// to wake. Keep the request alive long enough to let a cold start finish.
+const REQUEST_TIMEOUT_MS = 45_000;
+// After this long without a /healthz response, switch the badge to the
+// cold-start "Waking API server (Xs)…" state.
+const WAKE_AFTER_MS = 1500;
 
 function initialReason(): string | null {
   return API_BASE_URL
@@ -36,7 +42,48 @@ export function BackendStatus() {
 
     let active = true;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const startedAt = Date.now();
+    let timeoutId: number | null = null;
+    let wakeTimeoutId: number | null = null;
+    let tickIntervalId: number | null = null;
+
+    function clearTimers(): void {
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+        timeoutId = null;
+      }
+      if (wakeTimeoutId !== null) {
+        window.clearTimeout(wakeTimeoutId);
+        wakeTimeoutId = null;
+      }
+      if (tickIntervalId !== null) {
+        window.clearInterval(tickIntervalId);
+        tickIntervalId = null;
+      }
+    }
+
+    timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    wakeTimeoutId = window.setTimeout(() => {
+      if (!active) {
+        return;
+      }
+      const tick = (): void => {
+        if (!active) {
+          return;
+        }
+        const elapsedSeconds = Math.max(
+          1,
+          Math.floor((Date.now() - startedAt) / 1000),
+        );
+        setState((previous) =>
+          previous.kind === "checking" || previous.kind === "waking"
+            ? { kind: "waking", elapsedSeconds }
+            : previous,
+        );
+      };
+      tick();
+      tickIntervalId = window.setInterval(tick, 1000);
+    }, WAKE_AFTER_MS);
 
     async function ping(): Promise<void> {
       try {
@@ -71,7 +118,7 @@ export function BackendStatus() {
               : "The API could not be reached.";
         setState({ kind: "unreachable", reason });
       } finally {
-        clearTimeout(timeout);
+        clearTimers();
       }
     }
 
@@ -79,7 +126,7 @@ export function BackendStatus() {
 
     return () => {
       active = false;
-      clearTimeout(timeout);
+      clearTimers();
       controller.abort();
     };
   }, []);
@@ -98,11 +145,17 @@ export function BackendStatus() {
             className: "border-coral/45 bg-coral/10 text-coral",
             dotClassName: "bg-coral",
           }
-        : {
-            label: "Checking…",
-            className: "border-paper/20 bg-paper/[0.05] text-paper/65",
-            dotClassName: "animate-pulse bg-paper/50",
-          };
+        : state.kind === "waking"
+          ? {
+              label: `Waking API server (${state.elapsedSeconds}s)…`,
+              className: "border-amber-400/40 bg-amber-400/10 text-amber-300",
+              dotClassName: "animate-pulse bg-amber-300",
+            }
+          : {
+              label: "Checking…",
+              className: "border-paper/20 bg-paper/[0.05] text-paper/65",
+              dotClassName: "animate-pulse bg-paper/50",
+            };
 
   return (
     <div className="flex flex-col items-start gap-1.5 sm:items-end">
@@ -129,6 +182,11 @@ export function BackendStatus() {
           <code className="font-mono text-paper/70">http://localhost:8080</code>)
           and make sure <code className="font-mono text-paper/70">ALLOWED_ORIGIN</code>{" "}
           allows this site.
+        </p>
+      ) : state.kind === "waking" ? (
+        <p className="max-w-xs text-xs leading-5 text-amber-300/80 sm:text-right">
+          Free hosting can sleep after inactivity — waiting for the first
+          response from {API_BASE_URL}.
         </p>
       ) : (
         <p className="hidden font-mono text-[10px] tracking-[0.08em] text-paper/30 sm:block">

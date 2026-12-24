@@ -11,6 +11,7 @@ import {
   describePreflightError,
   optimizeImage,
   type PreflightResult,
+  type QualityDiagnostics,
 } from "@/lib/preflight";
 import { classNames, formatBytes } from "@/lib/format";
 import { useObjectUrl } from "@/lib/use-object-url";
@@ -25,6 +26,62 @@ type UploadCardProps = {
   onChange: (next: PreflightResult | null) => void;
   disabled?: boolean;
 };
+
+function QualitySignals({ quality }: { quality: QualityDiagnostics }) {
+  const hasWarnings = quality.signals.some((signal) => signal.level === "warn");
+  return (
+    <div
+      role="group"
+      aria-label="Quality signals"
+      className="mt-3 rounded-md border border-paper/10 bg-ink px-3 py-2.5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper/45">
+          Quality signals
+        </p>
+        <p className="font-mono text-[10px] leading-4 text-paper/35">
+          brightness {Math.round(quality.meanLuminance)}/255 · detail{" "}
+          {quality.laplacianVariance.toFixed(1)} · ratio{" "}
+          {quality.aspectRatio.toFixed(2)}
+        </p>
+      </div>
+      <ul className="mt-2 grid gap-1.5">
+        {quality.signals.map((signal) => (
+          <li
+            key={signal.code}
+            className="flex items-start gap-2 text-xs leading-5"
+          >
+            <span
+              aria-hidden="true"
+              className={classNames(
+                "mt-[7px] inline-block h-1.5 w-1.5 shrink-0 rounded-full",
+                signal.level === "warn" ? "bg-amber-300" : "bg-acid",
+              )}
+            />
+            <span className="min-w-0 break-words">
+              <span
+                className={classNames(
+                  "font-medium",
+                  signal.level === "warn"
+                    ? "text-amber-300"
+                    : "text-paper/80",
+                )}
+              >
+                {signal.label}
+              </span>
+              <span className="text-paper/45"> · {signal.detail}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {hasWarnings ? (
+        <p className="mt-2 text-[11px] leading-4 text-paper/40">
+          Advisory only — upload is never blocked.
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 export function UploadCard({
   fieldId,
@@ -269,6 +326,10 @@ export function UploadCard({
             </p>
           </div>
         )}
+
+        {value !== null && value.quality !== null ? (
+          <QualitySignals quality={value.quality} />
+        ) : null}
 
         {error !== null ? (
           <p
