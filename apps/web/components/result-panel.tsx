@@ -1,0 +1,613 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Badge, type BadgeTone } from "@/components/ui";
+import { BeforeAfterSlider } from "@/components/before-after-slider";
+import { PipelineTimeline } from "@/components/pipeline-timeline";
+import {
+  openVerifiedUrlInNewTab,
+  triggerBlobDownload,
+} from "@/lib/download";
+import { formatDuration, safeHttpUrl } from "@/lib/format";
+import type { RunFailure, RunState } from "@/lib/run";
+import type { CompleteEvent, TryOnEvent } from "@/lib/types";
+
+type ResultPanelProps = {
+  run: RunState;
+  personPreviewUrl: string | null;
+  canRetry: boolean;
+  onRetry: () => void;
+  /** Epoch ms when the current live result finished; enables the expiry countdown. */
+  completedAt?: number | null;
+};
+
+type BadgeItem = { tone: BadgeTone; label: string };
+
+const STAGE_CHAIN = [
+  "validated",
+  "cache_check",
+  "uploading",
+  "queued",
+  "polling",
+  "complete",
+] as const;
+
+function IdleState() {
+  return (
+    <div className="relative px-5 py-12 sm:px-10 sm:py-16">
+      <div className="mx-auto max-w-lg text-center">
+        <div
+          aria-hidden="true"
+          className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-paper/15 font-display text-2xl text-acid"
+        >
+          ◐
+        </div>
+        <h3 className="mt-5 font-display text-3xl leading-[1.05] tracking-tight sm:text-4xl">
+          Your try-on lands here.
+        </h3>
+        <p className="mt-3 text-sm leading-6 text-paper/55">
+          Finish the steps on the left, confirm consent, and generate. Every
+          pipeline stage streams into this panel in real time — no fake
+          progress bars.
+        </p>
+
+        <ol className="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-2 font-mono text-[10px] uppercase tracking-[0.14em] text-paper/40">
+          {STAGE_CHAIN.map((stage, index) => (
+            <li key={stage} className="flex items-center gap-2">
+              <span>{stage}</span>
+              {index < STAGE_CHAIN.length - 1 ? (
+                <span aria-hidden="true" className="text-paper/20">
+                  →
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+
+        <ul className="mx-auto mt-8 grid max-w-md gap-2.5 border-t border-paper/10 pt-6 text-left text-sm leading-6 text-paper/60">
+          <li>
+            <span aria-hidden="true" className="mr-2 text-acid">
+              ↗
+            </span>
+            Browser pre-flight strips EXIF and keeps each upload under 4 MB.
+          </li>
+          <li>
+            <span aria-hidden="true" className="mr-2 text-acid">
+              ↗
+            </span>
+            Identical requests hit the SHA-256 cache for 0 credits.
+          </li>
+          <li>
+            <span aria-hidden="true" className="mr-2 text-acid">
+              ↗
+            </span>
+            Demo mode runs the full pipeline and never fabricates an image.
+          </li>
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function DemoCompletedCard({ result }: { result: CompleteEvent }) {
+  return (
+    <div className="rounded-md border border-amber-400/25 bg-amber-400/[0.04] p-4 sm:p-5">
+      <h3 className="font-display text-2xl leading-tight text-paper sm:text-3xl">
+        Pipeline complete — no live AI image was generated.
+      </h3>
+      <p className="mt-2 max-w-prose text-sm leading-6 text-paper/65">
+        The API is running in demo mode. The full M002.1 flow ran cleanly —
+        bounded validation, SHA-256 hashing, cache check, singleflight
+        coalescing, credit accounting and this live SSE telemetry stream —
+        using short simulated delays and without calling Clothsy&apos;s live API.
+        Because no try-on image exists for this run, none is shown and{" "}
+        <code className="font-mono text-paper/80">result_url</code> stays empty.
+      </p>
+      <ul className="mt-4 grid gap-2 text-sm leading-6 text-paper/70 sm:grid-cols-2">
+        <li className="flex gap-2">
+          <span aria-hidden="true" className="text-acid">
+            ✓
+          </span>
+          Both images validated (JPEG/PNG, ≤ 4 MB)
+        </li>
+        <li className="flex gap-2">
+          <span aria-hidden="true" className="text-acid">
+            ✓
+          </span>
+          Cache {result.cache_hit ? "hit" : "miss"} recorded by the API
+        </li>
+        <li className="flex gap-2">
+          <span aria-hidden="true" className="text-acid">
+            ✓
+          </span>
+          {result.credits_used === 0
+            ? "0 credits used"
+            : `${result.credits_used} credit${result.credits_used === 1 ? "" : "s"} used`}{" "}
+          · {result.credits_remaining} remaining
+        </li>
+        <li className="flex gap-2">
+          <span aria-hidden="true" className="text-acid">
+            ✓
+          </span>
+          SSE stages streamed live to this panel
+        </li>
+      </ul>
+      <p className="mt-4 text-xs leading-5 text-paper/45">
+        For a real AI-generated preview, run the API in live mode with a
+        Clothsy API key configured on the server. FitProof never fabricates a
+        demo image or result URL.
+      </p>
+    </div>
+  );
+}
+
+const RESULT_TTL_MS = 24 * 60 * 60 * 1000;
+
+function formatRemainingTime(remainingMs: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return `${hours}h ${minutes}m ${seconds}s remaining`;
+}
+
+function resultFilename(url: string, contentType: string): string {
+  const mime = contentType.toLowerCase();
+  let extension = "jpg";
+  if (mime.includes("png")) {
+    extension = "png";
+  } else if (mime.includes("webp")) {
+    extension = "webp";
+  } else if (mime.includes("gif")) {
+    extension = "gif";
+  } else if (!mime.includes("jpeg") && !mime.includes("jpg")) {
+    try {
+      const match = /\.(png|jpe?g|webp|gif)$/i.exec(
+        new URL(url).pathname,
+      );
+      if (match) {
+        extension = match[1].toLowerCase() === "jpeg" ? "jpg" : match[1].toLowerCase();
+      }
+    } catch {
+      // URL was already validated by safeHttpUrl; keep the safe default.
+    }
+  }
+  return `fitproof-result-${Date.now()}.${extension}`;
+}
+
+function CompleteView({
+  result,
+  personPreviewUrl,
+  completedAt,
+}: {
+  result: CompleteEvent;
+  personPreviewUrl: string | null;
+  completedAt?: number | null;
+}) {
+  const liveUrl = safeHttpUrl(result.result_url);
+  const isLiveImage = !result.is_demo && liveUrl !== null;
+  const hasLiveUrl = liveUrl !== null && !result.is_demo;
+  const hasTimestamp =
+    typeof completedAt === "number" &&
+    Number.isFinite(completedAt) &&
+    completedAt > 0;
+  const [now, setNow] = useState<number>(() => Date.now());
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!hasLiveUrl || !hasTimestamp) {
+      return;
+    }
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [hasLiveUrl, hasTimestamp]);
+
+  const remainingMs =
+    hasLiveUrl && hasTimestamp && typeof completedAt === "number"
+      ? completedAt + RESULT_TTL_MS - now
+      : null;
+  const expired = remainingMs !== null && remainingMs <= 0;
+
+  async function handleSaveOrOpen(): Promise<void> {
+    if (liveUrl === null || saveBusy) {
+      return;
+    }
+    setSaveBusy(true);
+    setSaveStatus(null);
+    try {
+      const response = await fetch(liveUrl, {
+        method: "GET",
+        mode: "cors",
+        credentials: "omit",
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        throw new Error(`Result download failed with HTTP ${response.status}`);
+      }
+      const blob = await response.blob();
+      if (blob.size === 0) {
+        throw new Error("Result download was empty");
+      }
+      const filename = resultFilename(liveUrl, blob.type);
+      triggerBlobDownload(blob, filename);
+      setSaveStatus(`Downloaded ${filename}`);
+    } catch {
+      openVerifiedUrlInNewTab(liveUrl);
+      setSaveStatus(
+        "Download unavailable (CORS or network) — opened the verified result in a new tab.",
+      );
+    } finally {
+      setSaveBusy(false);
+    }
+  }
+
+  const badges: BadgeItem[] = [];
+  if (isLiveImage) {
+    badges.push({ tone: "acid", label: "AI-generated preview" });
+  }
+  if (result.is_demo) {
+    badges.push({ tone: "amber", label: "Demo mode" });
+    badges.push({ tone: "outline", label: "No live AI image" });
+  } else {
+    badges.push({ tone: "outline", label: "Live API run" });
+    if (liveUrl === null) {
+      badges.push({ tone: "amber", label: "Completed without image" });
+    }
+  }
+  if (result.cache_hit) {
+    badges.push({ tone: "acid", label: "Cache hit · 0 credits" });
+  } else if (result.credits_used === 0) {
+    badges.push({ tone: "neutral", label: "Shared in-flight run · 0 extra credits" });
+  } else {
+    badges.push({
+      tone: "neutral",
+      label: `${result.credits_used} credit${result.credits_used === 1 ? "" : "s"} used`,
+    });
+  }
+
+  return (
+    <div className="rounded-lg border border-paper/12 bg-ink p-4 sm:p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        {badges.map((badge) => (
+          <Badge key={badge.label} tone={badge.tone}>
+            {badge.label}
+          </Badge>
+        ))}
+      </div>
+
+      <p className="mt-3 text-sm leading-6 text-paper/70">{result.message}</p>
+
+      <div className="mt-4">
+        {isLiveImage && liveUrl !== null ? (
+          <>
+            <BeforeAfterSlider
+              beforeSrc={personPreviewUrl}
+              afterSrc={liveUrl}
+              beforeAlt="Original person photo, before the try-on"
+              afterAlt="AI-generated try-on preview"
+              beforeLabel="Before · your photo"
+              afterLabel="After · AI preview"
+            />
+            <p className="mt-3 max-w-prose text-xs leading-5 text-paper/50">
+              Drag the divider, or focus the handle and use the{" "}
+              <kbd className="font-mono text-paper/70">←</kbd>{" "}
+              <kbd className="font-mono text-paper/70">→</kbd> keys, to
+              compare. AI-generated preview — illustrative only; fit, fabric
+              and color may differ from the physical garment.
+            </p>
+
+            <div className="mt-3 rounded-md border border-amber-400/25 bg-amber-400/[0.04] px-3 py-2.5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-amber-300">
+                Link expires ~24 h after generation
+              </p>
+              <p
+                className={
+                  expired
+                    ? "mt-1 text-xs leading-5 text-coral"
+                    : "mt-1 text-xs leading-5 text-paper/55"
+                }
+              >
+                {remainingMs === null
+                  ? "Remaining time is unavailable for this run."
+                  : expired
+                    ? "The 24 h window has passed — the link may no longer load."
+                    : `${formatRemainingTime(remainingMs)} — save the image if you want to keep it.`}
+              </p>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <button
+                type="button"
+                onClick={() => void handleSaveOrOpen()}
+                disabled={saveBusy}
+                aria-busy={saveBusy}
+                className="inline-flex h-9 items-center rounded-sm bg-acid px-4 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-ink transition-colors hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-wait disabled:opacity-60"
+              >
+                {saveBusy ? "Preparing…" : "Save / Open Result"}
+              </button>
+              <a
+                href={liveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-mono text-[11px] uppercase tracking-[0.14em] text-acid underline underline-offset-4 transition-colors hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid"
+              >
+                Open full result ↗
+              </a>
+            </div>
+
+            {saveStatus !== null ? (
+              <p
+                role="status"
+                className="mt-2 break-words text-xs leading-5 text-paper/50"
+              >
+                {saveStatus}
+              </p>
+            ) : null}
+          </>
+        ) : result.is_demo ? (
+          <DemoCompletedCard result={result} />
+        ) : (
+          <div className="rounded-md border border-amber-400/30 bg-amber-400/[0.05] p-4 text-sm leading-6 text-paper/70">
+            The run completed in live mode without a usable result URL.
+            FitProof will not invent one — retry the run, or check the API
+            logs if this repeats.
+          </div>
+        )}
+      </div>
+
+      <dl className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-paper/10 pt-3 font-mono text-[11px] text-paper/40">
+        <div className="flex gap-1.5">
+          <dt>credits_used</dt>
+          <dd className="text-paper/70">{result.credits_used}</dd>
+        </div>
+        <div className="flex gap-1.5">
+          <dt>credits_remaining</dt>
+          <dd className="text-paper/70">{result.credits_remaining}</dd>
+        </div>
+        <div className="flex gap-1.5">
+          <dt>cache_hit</dt>
+          <dd className="text-paper/70">{String(result.cache_hit)}</dd>
+        </div>
+        <div className="flex gap-1.5">
+          <dt>is_demo</dt>
+          <dd className="text-paper/70">{String(result.is_demo)}</dd>
+        </div>
+        <div className="flex gap-1.5">
+          <dt>timings_ms.total</dt>
+          <dd className="text-paper/70">
+            {formatDuration(result.timings_ms.total)}
+          </dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
+function failureHint(failure: RunFailure): string | null {
+  switch (failure.code) {
+    case "CREDIT_BUDGET_EXHAUSTED":
+      return "The API's credit budget is fully reserved. Wait for in-flight runs to finish, then retry, or raise the server's budget cap.";
+    case "REQUEST_CANCELLED":
+      return "The shared run was cancelled and its credit reservation was refunded. Retry when ready.";
+    case "INVALID_API_KEY":
+      return "The API's upstream key was rejected. Check the server's live-mode credentials.";
+    case "INSUFFICIENT_CREDITS":
+      return "The connected Clothsy account has no credits left. The local reservation was refunded.";
+    case "RATE_LIMITED":
+      return "The upstream service rate-limited this run. Wait a moment and retry.";
+    case "TRYON_FAILED":
+      return "Clothsy could not complete this try-on (for example, it rejected the photo). Try a clearer, front-facing person photo or a different garment shot, then retry.";
+    case "UPSTREAM_TIMEOUT":
+    case "TRYON_TIMEOUT":
+      return "The upstream run timed out. The local credit reservation was refunded; you can retry.";
+    case "UPSTREAM_UNREACHABLE":
+      return "The API could not reach Clothsy. Check the server's outbound connection and retry.";
+    case "CONSENT_REQUIRED":
+      return "Confirm the 18+ consent checkbox and try again.";
+    case "INVALID_TITLE":
+      return "Adjust the garment title so it is 3–120 plain-text characters.";
+    case "IMAGE_TOO_LARGE":
+    case "PAYLOAD_TOO_LARGE":
+      return "An image exceeded the server's size limit. Replace it so pre-flight can re-optimize it.";
+    case "UNSUPPORTED_IMAGE_TYPE":
+      return "The server detected bytes that are not JPEG or PNG. Replace the image.";
+    case "API_NOT_CONFIGURED":
+      return "Set NEXT_PUBLIC_API_URL for this build and rebuild the web app.";
+    case "NETWORK_ERROR":
+      return "Start the API and confirm its ALLOWED_ORIGIN includes this site's origin.";
+    default:
+      return null;
+  }
+}
+
+function FailureView({
+  failure,
+  canRetry,
+  onRetry,
+}: {
+  failure: RunFailure;
+  canRetry: boolean;
+  onRetry: () => void;
+}) {
+  const hint = failureHint(failure);
+  return (
+    <div
+      role="alert"
+      className="rounded-lg border border-coral/35 bg-coral/[0.06] p-4 sm:p-5"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone="coral">Run failed</Badge>
+        <span className="rounded-sm border border-coral/30 px-2 py-0.5 font-mono text-[10px] text-coral">
+          {failure.code}
+        </span>
+        {typeof failure.status === "number" ? (
+          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-paper/45">
+            HTTP {failure.status}
+          </span>
+        ) : null}
+        {failure.source === "sse" ? (
+          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-paper/45">
+            SSE error event
+          </span>
+        ) : failure.source === "api" ? (
+          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-paper/45">
+            Rejected before streaming
+          </span>
+        ) : null}
+      </div>
+
+      {/* API messages are rendered strictly as plain text. */}
+      <p className="mt-3 break-words text-sm leading-6 text-paper/85">
+        {failure.message}
+      </p>
+
+      {hint !== null ? (
+        <p className="mt-2 text-sm leading-6 text-paper/60">{hint}</p>
+      ) : null}
+
+      {failure.code === "CREDIT_BUDGET_EXHAUSTED" && failure.mode !== undefined ? (
+        <p className="mt-2 font-mono text-[11px] leading-5 text-amber-300/90">
+          Billing mode hint: mode: {failure.mode}.{" "}
+          {failure.mode === "demo"
+            ? "The API is in demo mode; raise CREDIT_BUDGET_CAP on the server or wait for active runs to finish."
+            : "The API is in live mode; wait for active runs to finish or raise the server's budget cap."}
+        </p>
+      ) : null}
+
+      {typeof failure.creditsRemaining === "number" ? (
+        <p className="mt-3 font-mono text-[11px] text-paper/45">
+          credits_used: 0 · credits_remaining: {failure.creditsRemaining} ·
+          reservation refunded
+        </p>
+      ) : null}
+
+      {canRetry ? (
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="inline-flex h-9 items-center rounded-sm border border-paper/25 px-4 font-mono text-[10px] uppercase tracking-[0.18em] text-paper/80 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+          >
+            Retry run
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function CancelledView() {
+  return (
+    <div
+      role="status"
+      className="rounded-lg border border-paper/15 bg-paper/[0.03] p-4 sm:p-5"
+    >
+      <Badge>Run cancelled</Badge>
+      <p className="mt-3 font-display text-2xl leading-tight sm:text-3xl">
+        Stopped at your request.
+      </p>
+      <p className="mt-2 max-w-prose text-sm leading-6 text-paper/60">
+        The browser aborted the SSE stream. The API observes the disconnect,
+        stops the shared run, refunds the reserved credit and skips the cache
+        write.
+      </p>
+    </div>
+  );
+}
+
+function EventLog({ events }: { events: TryOnEvent[] }) {
+  if (events.length === 0) {
+    return null;
+  }
+  return (
+    <details className="mt-5 border-t border-paper/10 pt-4">
+      <summary className="cursor-pointer font-mono text-[10px] uppercase tracking-[0.2em] text-paper/40 transition-colors hover:text-paper/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid">
+        Raw telemetry events ({events.length})
+      </summary>
+      <ol className="mt-3 space-y-1.5 font-mono text-[11px] leading-5 text-paper/55">
+        {events.map((event, index) => (
+          <li key={`${index}-${event.stage}`} className="flex gap-3">
+            <span className="w-12 shrink-0 text-right text-paper/30">
+              {event.elapsed_ms}ms
+            </span>
+            <span
+              className={
+                event.stage === "complete"
+                  ? "w-24 shrink-0 text-acid"
+                  : event.stage === "error"
+                    ? "w-24 shrink-0 text-coral"
+                    : "w-24 shrink-0 text-paper/60"
+              }
+            >
+              {event.stage}
+            </span>
+            <span className="min-w-0 break-words">{event.message}</span>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+export function ResultPanel({
+  run,
+  personPreviewUrl,
+  canRetry,
+  onRetry,
+  completedAt = null,
+}: ResultPanelProps) {
+  if (run.status === "idle") {
+    return <IdleState />;
+  }
+
+  const showTimeline = !(run.status === "failed" && run.events.length === 0);
+  const finishedAt = run.status === "streaming" ? null : run.finishedAt;
+
+  return (
+    <div className="p-5 sm:p-6">
+      {showTimeline ? (
+        <div className={run.status === "streaming" ? "" : "mb-5"}>
+          <PipelineTimeline
+            events={run.events}
+            status={run.status}
+            startedAt={run.startedAt}
+            finishedAt={finishedAt}
+          />
+        </div>
+      ) : null}
+
+      {run.status === "streaming" ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="mt-4 text-sm leading-6 text-paper/55"
+        >
+          Streaming live from the API — keep this tab open. Use Cancel to stop
+          the run and release the reserved credit.
+        </p>
+      ) : null}
+
+      {run.status === "complete" ? (
+        <CompleteView
+          key={run.runId}
+          result={run.result}
+          personPreviewUrl={personPreviewUrl}
+          completedAt={completedAt}
+        />
+      ) : null}
+
+      {run.status === "failed" ? (
+        <FailureView
+          failure={run.failure}
+          canRetry={canRetry}
+          onRetry={onRetry}
+        />
+      ) : null}
+
+      {run.status === "cancelled" ? <CancelledView /> : null}
+
+      <EventLog events={run.events} />
+    </div>
+  );
+}

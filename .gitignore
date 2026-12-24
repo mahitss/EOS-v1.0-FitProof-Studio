@@ -8,6 +8,7 @@ build/
 next-env.d.ts
 *.tsbuildinfo
 .vercel/
+apps/web/AGENTS.md
 
 # Environment files (only the example template is committed)
 .env
