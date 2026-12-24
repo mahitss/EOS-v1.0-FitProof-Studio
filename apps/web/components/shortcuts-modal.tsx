@@ -34,6 +34,11 @@ const SHORTCUT_ROWS: ShortcutRow[] = [
     description:
       "Toggle this keyboard shortcuts dialog (ignored while typing in a field).",
   },
+  {
+    keys: ["S"],
+    note: "Ignored while typing in a field · demo/live cache stats require completed runs",
+    description: "Open the editorial showcase presentation of the last completed run.",
+  },
 ];
 
 const FOCUSABLE_SELECTOR =

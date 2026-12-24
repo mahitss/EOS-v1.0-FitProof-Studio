@@ -109,6 +109,7 @@ export function BeforeAfterSlider({
   return (
     <div
       ref={containerRef}
+      data-before-after-slider="true"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={endDrag}
