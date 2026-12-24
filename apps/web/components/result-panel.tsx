@@ -1,8 +1,13 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Badge, type BadgeTone } from "@/components/ui";
 import { BeforeAfterSlider } from "@/components/before-after-slider";
 import { PipelineTimeline } from "@/components/pipeline-timeline";
+import {
+  openVerifiedUrlInNewTab,
+  triggerBlobDownload,
+} from "@/lib/download";
 import { formatDuration, safeHttpUrl } from "@/lib/format";
 import type { RunFailure, RunState } from "@/lib/run";
 import type { CompleteEvent, TryOnEvent } from "@/lib/types";
@@ -12,6 +17,8 @@ type ResultPanelProps = {
   personPreviewUrl: string | null;
   canRetry: boolean;
   onRetry: () => void;
+  /** Epoch ms when the current live result finished; enables the expiry countdown. */
+  completedAt?: number | null;
 };
 
 type BadgeItem = { tone: BadgeTone; label: string };
@@ -134,15 +141,106 @@ function DemoCompletedCard({ result }: { result: CompleteEvent }) {
   );
 }
 
+const RESULT_TTL_MS = 24 * 60 * 60 * 1000;
+
+function formatRemainingTime(remainingMs: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return `${hours}h ${minutes}m ${seconds}s remaining`;
+}
+
+function resultFilename(url: string, contentType: string): string {
+  const mime = contentType.toLowerCase();
+  let extension = "jpg";
+  if (mime.includes("png")) {
+    extension = "png";
+  } else if (mime.includes("webp")) {
+    extension = "webp";
+  } else if (mime.includes("gif")) {
+    extension = "gif";
+  } else if (!mime.includes("jpeg") && !mime.includes("jpg")) {
+    try {
+      const match = /\.(png|jpe?g|webp|gif)$/i.exec(
+        new URL(url).pathname,
+      );
+      if (match) {
+        extension = match[1].toLowerCase() === "jpeg" ? "jpg" : match[1].toLowerCase();
+      }
+    } catch {
+      // URL was already validated by safeHttpUrl; keep the safe default.
+    }
+  }
+  return `fitproof-result-${Date.now()}.${extension}`;
+}
+
 function CompleteView({
   result,
   personPreviewUrl,
+  completedAt,
 }: {
   result: CompleteEvent;
   personPreviewUrl: string | null;
+  completedAt?: number | null;
 }) {
   const liveUrl = safeHttpUrl(result.result_url);
   const isLiveImage = !result.is_demo && liveUrl !== null;
+  const hasLiveUrl = liveUrl !== null && !result.is_demo;
+  const hasTimestamp =
+    typeof completedAt === "number" &&
+    Number.isFinite(completedAt) &&
+    completedAt > 0;
+  const [now, setNow] = useState<number>(() => Date.now());
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!hasLiveUrl || !hasTimestamp) {
+      return;
+    }
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [hasLiveUrl, hasTimestamp]);
+
+  const remainingMs =
+    hasLiveUrl && hasTimestamp && typeof completedAt === "number"
+      ? completedAt + RESULT_TTL_MS - now
+      : null;
+  const expired = remainingMs !== null && remainingMs <= 0;
+
+  async function handleSaveOrOpen(): Promise<void> {
+    if (liveUrl === null || saveBusy) {
+      return;
+    }
+    setSaveBusy(true);
+    setSaveStatus(null);
+    try {
+      const response = await fetch(liveUrl, {
+        method: "GET",
+        mode: "cors",
+        credentials: "omit",
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        throw new Error(`Result download failed with HTTP ${response.status}`);
+      }
+      const blob = await response.blob();
+      if (blob.size === 0) {
+        throw new Error("Result download was empty");
+      }
+      const filename = resultFilename(liveUrl, blob.type);
+      triggerBlobDownload(blob, filename);
+      setSaveStatus(`Downloaded ${filename}`);
+    } catch {
+      openVerifiedUrlInNewTab(liveUrl);
+      setSaveStatus(
+        "Download unavailable (CORS or network) — opened the verified result in a new tab.",
+      );
+    } finally {
+      setSaveBusy(false);
+    }
+  }
 
   const badges: BadgeItem[] = [];
   if (isLiveImage) {
@@ -191,23 +289,61 @@ function CompleteView({
               beforeLabel="Before · your photo"
               afterLabel="After · AI preview"
             />
-            <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
-              <p className="max-w-prose text-xs leading-5 text-paper/50">
-                Drag the divider, or focus the handle and use the{" "}
-                <kbd className="font-mono text-paper/70">←</kbd>{" "}
-                <kbd className="font-mono text-paper/70">→</kbd> keys, to
-                compare. AI-generated preview — illustrative only; fit, fabric
-                and color may differ from the physical garment.
+            <p className="mt-3 max-w-prose text-xs leading-5 text-paper/50">
+              Drag the divider, or focus the handle and use the{" "}
+              <kbd className="font-mono text-paper/70">←</kbd>{" "}
+              <kbd className="font-mono text-paper/70">→</kbd> keys, to
+              compare. AI-generated preview — illustrative only; fit, fabric
+              and color may differ from the physical garment.
+            </p>
+
+            <div className="mt-3 rounded-md border border-amber-400/25 bg-amber-400/[0.04] px-3 py-2.5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-amber-300">
+                Link expires ~24 h after generation
               </p>
+              <p
+                className={
+                  expired
+                    ? "mt-1 text-xs leading-5 text-coral"
+                    : "mt-1 text-xs leading-5 text-paper/55"
+                }
+              >
+                {remainingMs === null
+                  ? "Remaining time is unavailable for this run."
+                  : expired
+                    ? "The 24 h window has passed — the link may no longer load."
+                    : `${formatRemainingTime(remainingMs)} — save the image if you want to keep it.`}
+              </p>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <button
+                type="button"
+                onClick={() => void handleSaveOrOpen()}
+                disabled={saveBusy}
+                aria-busy={saveBusy}
+                className="inline-flex h-9 items-center rounded-sm bg-acid px-4 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-ink transition-colors hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-wait disabled:opacity-60"
+              >
+                {saveBusy ? "Preparing…" : "Save / Open Result"}
+              </button>
               <a
                 href={liveUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="shrink-0 font-mono text-[11px] uppercase tracking-[0.14em] text-acid underline underline-offset-4 transition-colors hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid"
+                className="font-mono text-[11px] uppercase tracking-[0.14em] text-acid underline underline-offset-4 transition-colors hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid"
               >
                 Open full result ↗
               </a>
             </div>
+
+            {saveStatus !== null ? (
+              <p
+                role="status"
+                className="mt-2 break-words text-xs leading-5 text-paper/50"
+              >
+                {saveStatus}
+              </p>
+            ) : null}
           </>
         ) : result.is_demo ? (
           <DemoCompletedCard result={result} />
@@ -419,6 +555,7 @@ export function ResultPanel({
   personPreviewUrl,
   canRetry,
   onRetry,
+  completedAt = null,
 }: ResultPanelProps) {
   if (run.status === "idle") {
     return <IdleState />;
@@ -452,7 +589,12 @@ export function ResultPanel({
       ) : null}
 
       {run.status === "complete" ? (
-        <CompleteView result={run.result} personPreviewUrl={personPreviewUrl} />
+        <CompleteView
+          key={run.runId}
+          result={run.result}
+          personPreviewUrl={personPreviewUrl}
+          completedAt={completedAt}
+        />
       ) : null}
 
       {run.status === "failed" ? (

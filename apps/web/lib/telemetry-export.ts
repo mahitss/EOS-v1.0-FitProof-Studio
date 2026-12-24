@@ -2,12 +2,17 @@
 // from session run history metadata. Missing values are preserved as null/n/a
 // and never estimated or fabricated.
 
+import { triggerBlobDownload } from "./download";
 import { formatBytes, safeHttpUrl } from "./format";
 import {
   runSourceLabel,
   type RunHistoryEntry,
   type RunSourceLabel,
 } from "./history";
+import {
+  deriveSessionMetrics,
+  formatSpeedupFactor,
+} from "./session-metrics";
 import type { ApiMode, TimingsMs } from "./types";
 
 export const TELEMETRY_SCHEMA = "fitproof.telemetry.v1";
@@ -37,16 +42,30 @@ export type ExportedRun = {
   };
 };
 
+export type ExportedSessionMetrics = {
+  coldRuns: number;
+  cacheHits: number;
+  /** Number of cache hits = upstream calls saved. */
+  creditsSaved: number;
+  creditsSavedNote: string;
+  avgColdTotalMs: number | null;
+  avgCacheHitTotalMs: number | null;
+  /** avg non-cached total ms / avg cache_hit total ms; null if not measurable. */
+  cacheSpeedupFactor: number | null;
+  cacheSpeedupLabel: string;
+};
+
 export type TelemetryReport = {
   schema: typeof TELEMETRY_SCHEMA;
   generatedAt: string;
   note: string;
   runCount: number;
+  sessionMetrics: ExportedSessionMetrics;
   runs: ExportedRun[];
 };
 
 const REPORT_NOTE =
-  "Browser session metadata only. demo = simulated API flow with no AI image; live = Clothsy API call; cache_hit = served from the API SHA-256 cache for 0 credits. Missing values are null and are never estimated or fabricated.";
+  "Browser session metadata only. demo = simulated API flow with no AI image; live = Clothsy API call; cache_hit = served from the API SHA-256 cache for 0 credits. Missing values are null and are never estimated or fabricated. Derived session metrics use only recorded runs: cacheSpeedupFactor = average non-cached total ms / average cache_hit total ms (null unless there is at least 1 cold run and 1 cache hit); creditsSaved = cache_hits count (saved upstream calls).";
 
 function isoOrNull(timestamp: number): string | null {
   const date = new Date(timestamp);
@@ -75,6 +94,25 @@ function exportTimings(timings: TimingsMs): ExportedTimingsMs {
   return result;
 }
 
+function exportSessionMetrics(
+  entries: RunHistoryEntry[],
+): ExportedSessionMetrics {
+  const metrics = deriveSessionMetrics(entries);
+  return {
+    coldRuns: metrics.coldRuns,
+    cacheHits: metrics.cacheHits,
+    creditsSaved: metrics.creditsSaved,
+    creditsSavedNote: "cache_hits count = saved upstream calls",
+    avgColdTotalMs: metrics.avgColdTotalMs,
+    avgCacheHitTotalMs: metrics.avgCacheHitTotalMs,
+    cacheSpeedupFactor: metrics.cacheSpeedupFactor,
+    cacheSpeedupLabel:
+      metrics.cacheSpeedupFactor === null
+        ? "n/a"
+        : formatSpeedupFactor(metrics.cacheSpeedupFactor),
+  };
+}
+
 export function buildTelemetryReport(
   entries: RunHistoryEntry[],
   now: Date = new Date(),
@@ -84,6 +122,7 @@ export function buildTelemetryReport(
     generatedAt: now.toISOString(),
     note: REPORT_NOTE,
     runCount: entries.length,
+    sessionMetrics: exportSessionMetrics(entries),
     runs: entries.map((entry) => ({
       id: entry.id,
       timestamp: isoOrNull(entry.timestamp),
@@ -194,6 +233,35 @@ export function buildTelemetryMarkdown(
   );
   lines.push("");
 
+  lines.push("## Derived session metrics");
+  lines.push("");
+  const sessionMetrics = report.sessionMetrics;
+  const coldAvgLabel =
+    sessionMetrics.avgColdTotalMs === null
+      ? "n/a"
+      : `${formatNumber(sessionMetrics.avgColdTotalMs)} ms`;
+  const hitAvgLabel =
+    sessionMetrics.avgCacheHitTotalMs === null
+      ? "n/a"
+      : `${formatNumber(sessionMetrics.avgCacheHitTotalMs)} ms`;
+  lines.push(
+    `- Cache speedup factor: ${
+      sessionMetrics.cacheSpeedupFactor === null
+        ? "n/a"
+        : `**${sessionMetrics.cacheSpeedupLabel}** (${coldAvgLabel} average non-cached total ÷ ${hitAvgLabel} average cache_hit total)`
+    }`,
+  );
+  lines.push(
+    `- Credits saved: **${sessionMetrics.creditsSaved}** (cache_hits count = saved upstream calls)`,
+  );
+  lines.push(
+    `- Runs used for derived metrics: ${sessionMetrics.coldRuns} cold run(s), ${sessionMetrics.cacheHits} cache hit(s)`,
+  );
+  lines.push(
+    "- Honesty rule: derived metrics appear only when recorded runs support them; fewer than 1 cold run and 1 cache hit yields `n/a`.",
+  );
+  lines.push("");
+
   lines.push("## Runs");
   lines.push("");
   if (report.runs.length === 0) {
@@ -260,18 +328,5 @@ export function downloadTextFile(
   if (typeof document === "undefined") {
     return;
   }
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.rel = "noopener";
-  link.style.display = "none";
-  document.body.appendChild(link);
-  try {
-    link.click();
-  } finally {
-    link.remove();
-    URL.revokeObjectURL(url);
-  }
+  triggerBlobDownload(new Blob([content], { type: mimeType }), filename);
 }

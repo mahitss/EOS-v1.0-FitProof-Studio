@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Badge, type BadgeTone } from "@/components/ui";
+import { Badge, StatCell, type BadgeTone } from "@/components/ui";
 import {
   formatBytes,
   formatDuration,
@@ -13,6 +13,10 @@ import {
   type RunHistoryEntry,
   type RunSourceLabel,
 } from "@/lib/history";
+import {
+  deriveSessionMetrics,
+  formatSpeedupFactor,
+} from "@/lib/session-metrics";
 import {
   buildTelemetryJson,
   buildTelemetryMarkdown,
@@ -309,6 +313,12 @@ export function RunHistory({ runs, onClear }: RunHistoryProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [lastExport, setLastExport] = useState<string | null>(null);
   const closeComparison = useCallback(() => setSelectedIds([]), []);
+  const metrics = deriveSessionMetrics(runs);
+  const speedupLabel = formatSpeedupFactor(metrics.cacheSpeedupFactor);
+  const speedupDetail =
+    metrics.avgColdTotalMs !== null && metrics.avgCacheHitTotalMs !== null
+      ? `${formatDuration(metrics.avgColdTotalMs)} ÷ ${formatDuration(metrics.avgCacheHitTotalMs)} avg`
+      : "needs ≥1 cold run + ≥1 cache hit";
 
   const activeSelection = selectedIds
     .map((id) => runs.find((run) => run.id === id))
@@ -403,6 +413,22 @@ export function RunHistory({ runs, onClear }: RunHistoryProps) {
         {selectionHint}
         {lastExport !== null ? ` ${lastExport}.` : ""}
       </p>
+
+      <dl
+        aria-label="Derived session metrics from recorded runs"
+        className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-paper/10 bg-paper/10"
+      >
+        <StatCell
+          label="Cache speedup"
+          value={speedupLabel}
+          sub={speedupDetail}
+        />
+        <StatCell
+          label="Credits saved"
+          value={metrics.creditsSaved}
+          sub={`${metrics.cacheHits} cache hit${metrics.cacheHits === 1 ? "" : "s"} · saved upstream calls`}
+        />
+      </dl>
 
       {runs.length === 0 ? (
         <p className="mt-4 rounded-md border border-dashed border-paper/15 bg-paper/[0.02] px-4 py-6 text-center text-sm leading-6 text-paper/50">

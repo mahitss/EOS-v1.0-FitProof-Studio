@@ -6,10 +6,14 @@ import {
   assembleTitle,
   EMPTY_TITLE_FIELDS,
   SAMPLE_TITLE_FIELDS,
+  scoreTitleQuality,
+  TITLE_PRESETS,
   validateGarmentTitle,
   type TitleFields,
+  type TitleQualityLabel,
+  type TitlePreset,
 } from "@/lib/title";
-import { Badge } from "@/components/ui";
+import { Badge, type BadgeTone } from "@/components/ui";
 
 type TitleBuilderProps = {
   title: string;
@@ -98,16 +102,35 @@ const FIELD_DEFS: Array<{
 const INPUT_CLASSES =
   "h-10 w-full rounded-sm border border-paper/15 bg-ink px-3 text-sm text-paper placeholder:text-paper/25 transition-colors focus:border-acid focus:outline-none focus-visible:ring-2 focus-visible:ring-acid/35 disabled:cursor-not-allowed";
 
+const QUALITY_TONES: Record<TitleQualityLabel, BadgeTone> = {
+  Strong: "acid",
+  Good: "amber",
+  "Vague — add detail": "coral",
+};
+
+const QUALITY_CHECKS: Array<{ key: keyof TitleFields; label: string }> = [
+  { key: "garment", label: "Garment" },
+  { key: "color", label: "Color" },
+  { key: "fabric", label: "Fabric" },
+  { key: "cut", label: "Fit" },
+];
+
 export function TitleBuilder({ title, onChange, disabled = false }: TitleBuilderProps) {
   const idPrefix = useId();
   const [fields, setFields] = useState<TitleFields>(EMPTY_TITLE_FIELDS);
   const [directEdit, setDirectEdit] = useState(false);
   const [directValue, setDirectValue] = useState("");
+  const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
   const validation = validateGarmentTitle(title);
+  const quality = scoreTitleQuality(
+    validation.title,
+    directEdit ? undefined : fields,
+  );
 
   function updateField(key: FieldKey, value: string): void {
     const next: TitleFields = { ...fields, [key]: value };
     setFields(next);
+    setSelectedPresetId(null);
     if (!directEdit) {
       onChange(assembleTitle(next));
     }
@@ -121,6 +144,7 @@ export function TitleBuilder({ title, onChange, disabled = false }: TitleBuilder
       const seeded = title.trim().length > 0 ? title : assembleTitle(fields);
       setDirectValue(seeded);
       setDirectEdit(true);
+      setSelectedPresetId(null);
       onChange(seeded);
     } else {
       setDirectEdit(false);
@@ -130,6 +154,7 @@ export function TitleBuilder({ title, onChange, disabled = false }: TitleBuilder
 
   function handleDirectChange(value: string): void {
     setDirectValue(value);
+    setSelectedPresetId(null);
     onChange(value);
   }
 
@@ -138,9 +163,21 @@ export function TitleBuilder({ title, onChange, disabled = false }: TitleBuilder
       return;
     }
     setFields(SAMPLE_TITLE_FIELDS);
+    setSelectedPresetId(null);
     setDirectEdit(false);
     setDirectValue("");
     onChange(assembleTitle(SAMPLE_TITLE_FIELDS));
+  }
+
+  function applyPreset(preset: TitlePreset): void {
+    if (disabled) {
+      return;
+    }
+    setFields(preset.fields);
+    setSelectedPresetId(preset.id);
+    setDirectEdit(false);
+    setDirectValue("");
+    onChange(assembleTitle(preset.fields));
   }
 
   const counterTone =
@@ -154,8 +191,8 @@ export function TitleBuilder({ title, onChange, disabled = false }: TitleBuilder
     <div className="p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm leading-6 text-paper/60">
-          Assemble a precise garment title from four guided parts, or switch to
-          direct editing.
+          Start from a one-click preset, assemble a precise garment title from
+          four guided parts, or switch to direct editing.
         </p>
         <div className="flex items-center gap-2">
           <button
@@ -180,6 +217,38 @@ export function TitleBuilder({ title, onChange, disabled = false }: TitleBuilder
           >
             {directEdit ? "Direct edit: on" : "Edit directly"}
           </button>
+        </div>
+      </div>
+
+      <div className="mt-4">
+        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper/40">
+          Quick presets
+        </p>
+        <div
+          role="group"
+          aria-label="Garment title presets"
+          className="mt-2 flex flex-wrap gap-2"
+        >
+          {TITLE_PRESETS.map((preset) => {
+            const active = !directEdit && selectedPresetId === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => applyPreset(preset)}
+                disabled={disabled}
+                aria-pressed={active}
+                className={classNames(
+                  "inline-flex h-7 items-center rounded-sm border px-2.5 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:pointer-events-none disabled:opacity-40",
+                  active
+                    ? "border-acid bg-acid text-ink"
+                    : "border-paper/15 text-paper/65 hover:border-acid/60 hover:text-acid",
+                )}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -275,8 +344,87 @@ export function TitleBuilder({ title, onChange, disabled = false }: TitleBuilder
         ) : null}
         {validation.length === 0 ? (
           <p className="mt-1.5 text-xs leading-5 text-paper/40">
-            Combine color, fabric, cut and garment type — or use direct edit.
+            Pick a preset or combine color, fabric, cut and garment type — or
+            use direct edit. The quality score is advisory and never blocks
+            submission.
           </p>
+        ) : null}
+
+        {validation.length > 0 ? (
+          <div className="mt-3 border-t border-paper/10 pt-3" aria-live="polite">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper/40">
+                Title quality score
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={QUALITY_TONES[quality.label]}>
+                  {quality.label}
+                </Badge>
+                <span
+                  aria-label="Title quality score"
+                  className="font-mono text-[11px] text-paper/65"
+                >
+                  {quality.score}/100
+                </span>
+              </div>
+            </div>
+
+            <div
+              aria-hidden="true"
+              className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-paper/10"
+            >
+              <div
+                className={classNames(
+                  "h-full rounded-full transition-[width] duration-200",
+                  quality.label === "Strong"
+                    ? "bg-acid"
+                    : quality.label === "Good"
+                      ? "bg-amber-400"
+                      : "bg-coral",
+                )}
+                style={{ width: `${quality.score}%` }}
+              />
+            </div>
+
+            <ul
+              aria-label="Title quality checks"
+              className="mt-2 flex flex-wrap gap-1.5"
+            >
+              {QUALITY_CHECKS.map((check) => {
+                const met = quality.signals[check.key];
+                return (
+                  <li
+                    key={check.key}
+                    className={classNames(
+                      "inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em]",
+                      met
+                        ? "border-acid/35 bg-acid/10 text-acid"
+                        : "border-paper/15 text-paper/40",
+                    )}
+                  >
+                    <span>{check.label}</span>
+                    <span aria-hidden="true">{met ? "✓" : "·"}</span>
+                    <span className="sr-only">
+                      {met ? "present" : "missing"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {quality.warnings.length > 0 ? (
+              <ul className="mt-2 space-y-1 text-xs leading-5 text-amber-300/90">
+                {quality.warnings.map((warning) => (
+                  <li key={warning}>{warning}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-xs leading-5 text-paper/40">
+                Garment, color, fabric and fit are all present. Advisory score
+                only — overall length rules still apply.
+              </p>
+            )}
+          </div>
         ) : null}
       </div>
     </div>
