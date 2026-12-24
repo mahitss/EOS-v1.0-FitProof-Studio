@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackendStatus } from "@/components/backend-status";
+import { PrivacyProof } from "@/components/privacy-proof";
 import { ResultPanel } from "@/components/result-panel";
 import { RunHistory, type BenchmarkControl } from "@/components/run-history";
 import { ShortcutsModal } from "@/components/shortcuts-modal";
@@ -124,6 +125,10 @@ export default function Home() {
   const [backendMode, setBackendMode] = useState<ApiMode | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
+  // Bumped on Reset studio to remount the upload cards, sample gallery and
+  // title builder so their internal state (errors, pending preflight, direct
+  // edit fields) starts fresh.
+  const [studioResetToken, setStudioResetToken] = useState(0);
   const [benchmark, setBenchmark] = useState<{
     running: boolean;
     pass: number;
@@ -210,6 +215,35 @@ export default function Home() {
         ? previous
         : { ...previous, pass: 0, message: null },
     );
+  }
+
+  function handleResetStudio(): void {
+    // Cancel any in-flight run or benchmark pass first, then clear every piece
+    // of studio state. Run history is intentionally kept until Clear history.
+    abortRef.current?.abort();
+    abortRef.current = null;
+    runIdRef.current += 1;
+    if (statsSettleTimerRef.current !== null) {
+      window.clearTimeout(statsSettleTimerRef.current);
+      statsSettleTimerRef.current = null;
+    }
+    setPerson(null);
+    setGarment(null);
+    setTitle("");
+    setTitlePresetSeed(null);
+    setActivePresetId(null);
+    setActiveSampleId(null);
+    setDeepLinkSampleId(null);
+    // Reset never auto-checks consent; it only clears it.
+    setConsent(false);
+    setRun({ status: "idle" });
+    setResultCompletedAt(null);
+    setBenchmark((previous) =>
+      previous.running
+        ? previous
+        : { running: false, pass: 0, total: BENCHMARK_PASSES, message: null },
+    );
+    setStudioResetToken((value) => value + 1);
   }
 
   const titleCheck = validateGarmentTitle(title);
@@ -760,8 +794,19 @@ export default function Home() {
                 index="01 / Inputs"
                 title="Two photos, optimized first"
                 description="Start with a local sample pair or add your own photos. Everything is processed locally before upload — files are re-encoded through a canvas, which strips EXIF/GPS metadata and enforces the API's limits."
+                action={
+                  <button
+                    type="button"
+                    onClick={handleResetStudio}
+                    title="Clear both photos, title, 18+ consent and the active result; cancels any run in flight. Run history is cleared separately."
+                    className="inline-flex h-8 items-center rounded-sm border border-paper/20 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/70 transition-colors hover:border-coral/50 hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+                  >
+                    Reset studio
+                  </button>
+                }
               />
               <SampleGallery
+                key={`sample-gallery-${studioResetToken}`}
                 onSampleReady={handleSampleReady}
                 disabled={busy}
                 initialSampleId={deepLinkSampleId}
@@ -770,6 +815,7 @@ export default function Home() {
               />
               <div className="grid gap-4 p-5 sm:p-6">
                 <UploadCard
+                  key={`person-upload-${studioResetToken}`}
                   fieldId="person-image"
                   index="1A"
                   label="Person photo"
@@ -779,6 +825,7 @@ export default function Home() {
                   disabled={busy}
                 />
                 <UploadCard
+                  key={`garment-upload-${studioResetToken}`}
                   fieldId="garment-image"
                   index="1B"
                   label="Garment photo"
@@ -786,6 +833,10 @@ export default function Home() {
                   value={garment}
                   onChange={handleGarmentChange}
                   disabled={busy}
+                />
+                <PrivacyProof
+                  personOptimized={person !== null}
+                  garmentOptimized={garment !== null}
                 />
               </div>
             </Panel>
@@ -799,8 +850,8 @@ export default function Home() {
               <TitleBuilder
                 key={
                   titlePresetSeed === null
-                    ? "title-builder"
-                    : `${titlePresetSeed.id}-${titlePresetSeed.token}`
+                    ? `title-builder-${studioResetToken}`
+                    : `${titlePresetSeed.id}-${titlePresetSeed.token}-${studioResetToken}`
                 }
                 title={title}
                 onChange={setTitle}
@@ -967,7 +1018,7 @@ export default function Home() {
             AI-generated and illustrative only.
           </p>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-            M012.1 · Visual telemetry
+            M013.1 · Resilience &amp; privacy
           </p>
         </div>
       </footer>

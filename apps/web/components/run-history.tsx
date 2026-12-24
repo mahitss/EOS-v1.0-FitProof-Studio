@@ -346,7 +346,9 @@ export function RunHistory({
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
     "idle",
   );
+  const [confirmingClear, setConfirmingClear] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
+  const clearConfirmTimerRef = useRef<number | null>(null);
   const closeComparison = useCallback(() => setSelectedIds([]), []);
   const metrics = deriveSessionMetrics(runs);
   const speedupLabel = formatSpeedupFactor(metrics.cacheSpeedupFactor);
@@ -437,11 +439,22 @@ export function RunHistory({
     setLastExport(`Exported ${filename}`);
   }
 
+  function clearArmTimer(): void {
+    if (clearConfirmTimerRef.current !== null) {
+      window.clearTimeout(clearConfirmTimerRef.current);
+      clearConfirmTimerRef.current = null;
+    }
+  }
+
   useEffect(
     () => () => {
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
         copyTimerRef.current = null;
+      }
+      if (clearConfirmTimerRef.current !== null) {
+        window.clearTimeout(clearConfirmTimerRef.current);
+        clearConfirmTimerRef.current = null;
       }
     },
     [],
@@ -477,7 +490,27 @@ export function RunHistory({
     }
   }
 
+  function handleArmClear(): void {
+    if (runs.length === 0 || (benchmark?.running ?? false)) {
+      return;
+    }
+    setConfirmingClear(true);
+    clearArmTimer();
+    // Inline 2-step confirm: auto-cancel if the user does not confirm within 4 s.
+    clearConfirmTimerRef.current = window.setTimeout(() => {
+      clearConfirmTimerRef.current = null;
+      setConfirmingClear(false);
+    }, 4000);
+  }
+
+  function handleCancelClear(): void {
+    clearArmTimer();
+    setConfirmingClear(false);
+  }
+
   function handleClear(): void {
+    clearArmTimer();
+    setConfirmingClear(false);
     setSelectedIds([]);
     setLastExport(null);
     setCopyState("idle");
@@ -570,14 +603,41 @@ export function RunHistory({
                 ? "Copy failed"
                 : "Copy summary"}
           </button>
-          <button
-            type="button"
-            onClick={handleClear}
-            disabled={runs.length === 0 || (benchmark?.running ?? false)}
-            className="inline-flex h-8 items-center rounded-sm border border-paper/15 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/55 transition-colors hover:border-coral/50 hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Clear history
-          </button>
+          {confirmingClear ? (
+            <div
+              role="group"
+              aria-label="Confirm clear history"
+              data-clear-confirm="true"
+              className="inline-flex flex-wrap items-center gap-2"
+            >
+              <button
+                type="button"
+                onClick={handleClear}
+                disabled={runs.length === 0 || (benchmark?.running ?? false)}
+                title="Permanently erase stored run history from this browser"
+                className="inline-flex h-8 items-center rounded-sm border border-coral/60 bg-coral/15 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-coral transition-colors hover:bg-coral hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Confirm clear
+              </button>
+              <button
+                type="button"
+                onClick={handleCancelClear}
+                className="inline-flex h-8 items-center rounded-sm border border-paper/20 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/70 transition-colors hover:border-paper/45 hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handleArmClear}
+              disabled={runs.length === 0 || (benchmark?.running ?? false)}
+              title="Clear stored run history (asks for inline confirmation first)"
+              className="inline-flex h-8 items-center rounded-sm border border-paper/15 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/55 transition-colors hover:border-coral/50 hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Clear history
+            </button>
+          )}
         </div>
       </div>
 
@@ -585,6 +645,17 @@ export function RunHistory({
         {selectionHint}
         {lastExport !== null ? ` ${lastExport}.` : ""}
       </p>
+      {confirmingClear ? (
+        <p
+          role="status"
+          aria-live="assertive"
+          className="mt-2 text-xs leading-5 text-coral"
+        >
+          Clear history armed — press Confirm clear to erase {runs.length} saved
+          run{runs.length === 1 ? "" : "s"} from this browser, or Cancel.
+          Auto-cancels in 4 s.
+        </p>
+      ) : null}
       {benchmark?.message !== null &&
       benchmark?.message !== undefined ? (
         <p

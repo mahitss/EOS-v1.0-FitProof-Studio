@@ -15,12 +15,12 @@ type ConnectionState =
   | { kind: "connected"; mode: HealthPayload["mode"] }
   | { kind: "unreachable"; reason: string };
 
-// Free hosts such as Render sleep after inactivity and can take up to a minute
-// to wake. Keep the request alive long enough to let a cold start finish.
-const REQUEST_TIMEOUT_MS = 45_000;
-// After this long without a /healthz response, switch the badge to the
-// cold-start "Waking API server (Xs)…" state.
-const WAKE_AFTER_MS = 1500;
+// Free hosts such as Render sleep after inactivity and can take ~30–50 s to
+// wake. Keep the request alive long enough to let a cold start finish.
+const REQUEST_TIMEOUT_MS = 60_000;
+// After this long without a /healthz response, switch the badge to the honest
+// cold-start "Waking API" state instead of looking hung.
+const WAKE_AFTER_MS = 2500;
 
 function initialReason(): string | null {
   return API_BASE_URL
@@ -40,6 +40,24 @@ export function BackendStatus({
       ? { kind: "unreachable", reason }
       : { kind: "checking" };
   });
+  const [retryToken, setRetryToken] = useState(0);
+  const [online, setOnline] = useState(true);
+
+  useEffect(() => {
+    function updateOnline(): void {
+      setOnline(navigator.onLine);
+    }
+    // Read the real navigator.onLine after mount and keep it in sync with
+    // browser online/offline events so the offline hint stays truthful.
+    const initial = window.setTimeout(updateOnline, 0);
+    window.addEventListener("online", updateOnline);
+    window.addEventListener("offline", updateOnline);
+    return () => {
+      window.clearTimeout(initial);
+      window.removeEventListener("online", updateOnline);
+      window.removeEventListener("offline", updateOnline);
+    };
+  }, []);
 
   useEffect(() => {
     if (!API_BASE_URL) {
@@ -118,8 +136,9 @@ export function BackendStatus({
           return;
         }
         const reason =
-          error instanceof DOMException && error.name === "AbortError"
-            ? `No response from ${API_BASE_URL} within ${REQUEST_TIMEOUT_MS / 1000}s.`
+          controller.signal.aborted ||
+          (error instanceof DOMException && error.name === "AbortError")
+            ? `No response from ${API_BASE_URL} within ${REQUEST_TIMEOUT_MS / 1000}s. The API may still be waking — try again.`
             : error instanceof Error
               ? error.message
               : "The API could not be reached.";
@@ -136,7 +155,15 @@ export function BackendStatus({
       clearTimers();
       controller.abort();
     };
-  }, [onModeChange]);
+  }, [onModeChange, retryToken]);
+
+  function handleRetry(): void {
+    if (!API_BASE_URL) {
+      return;
+    }
+    setState({ kind: "checking" });
+    setRetryToken((value) => value + 1);
+  }
 
   const badge =
     state.kind === "connected"
@@ -154,7 +181,7 @@ export function BackendStatus({
           }
         : state.kind === "waking"
           ? {
-              label: `Waking API server (${state.elapsedSeconds}s)…`,
+              label: "Waking API (free tier can take ~30–50 s)…",
               className: "border-amber-400/40 bg-amber-400/10 text-amber-300",
               dotClassName: "animate-pulse bg-amber-300",
             }
@@ -165,7 +192,7 @@ export function BackendStatus({
             };
 
   return (
-    <div className="flex flex-col items-start gap-1.5 sm:items-end">
+    <div className="flex min-w-0 flex-col items-start gap-1.5 sm:items-end">
       <div className="flex items-center gap-2.5">
         <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-paper/40">
           API
@@ -174,26 +201,51 @@ export function BackendStatus({
           role="status"
           aria-live="polite"
           title={API_BASE_URL ? `GET ${apiUrl("/healthz")}` : undefined}
-          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-[10px] uppercase tracking-[0.14em] ${badge.className}`}
+          className={`inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1 font-mono text-[10px] uppercase tracking-[0.14em] ${badge.className}`}
         >
           <span
             aria-hidden="true"
-            className={`h-1.5 w-1.5 rounded-full ${badge.dotClassName}`}
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${badge.dotClassName}`}
           />
           {badge.label}
         </span>
       </div>
       {state.kind === "unreachable" ? (
-        <p className="max-w-xs text-xs leading-5 text-coral/90 sm:text-right">
-          {state.reason} Start the API (default{" "}
-          <code className="font-mono text-paper/70">http://localhost:8080</code>)
-          and make sure <code className="font-mono text-paper/70">ALLOWED_ORIGIN</code>{" "}
-          allows this site.
-        </p>
+        <div className="flex max-w-xs flex-col items-start gap-2 sm:items-end">
+          {!online ? (
+            <p
+              role="status"
+              className="rounded-sm border border-amber-400/35 bg-amber-400/10 px-2.5 py-1.5 text-xs leading-5 text-amber-200 sm:text-right"
+            >
+              You appear to be offline — check your network connection, then
+              retry.
+            </p>
+          ) : null}
+          <p className="text-xs leading-5 text-coral/90 sm:text-right">
+            {state.reason} Start the API (default{" "}
+            <code className="font-mono text-paper/70">
+              http://localhost:8080
+            </code>
+            ) and make sure{" "}
+            <code className="font-mono text-paper/70">ALLOWED_ORIGIN</code>{" "}
+            allows this site.
+          </p>
+          {API_BASE_URL ? (
+            <button
+              type="button"
+              onClick={handleRetry}
+              title={`Retry GET ${apiUrl("/healthz")}`}
+              className="inline-flex h-7 items-center rounded-sm border border-coral/45 bg-coral/10 px-2.5 font-mono text-[10px] uppercase tracking-[0.16em] text-coral transition-colors hover:bg-coral/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+            >
+              Retry connection
+            </button>
+          ) : null}
+        </div>
       ) : state.kind === "waking" ? (
         <p className="max-w-xs text-xs leading-5 text-amber-300/80 sm:text-right">
-          Free hosting can sleep after inactivity — waiting for the first
-          response from {API_BASE_URL}.
+          Waiting for the first response from {API_BASE_URL} —{" "}
+          {state.elapsedSeconds}s elapsed. Free hosting can sleep after
+          inactivity; this tab keeps waiting.
         </p>
       ) : (
         <p className="hidden font-mono text-[10px] tracking-[0.08em] text-paper/30 sm:block">
