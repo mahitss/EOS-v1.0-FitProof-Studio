@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiFetchError, fetchStats } from "@/lib/api";
 import { formatAvgMs, formatDuration, isAbortError } from "@/lib/format";
 import type { RunHistoryEntry } from "@/lib/history";
 import {
   deriveSessionMetrics,
+  formatLatencyMs,
   formatSpeedupFactor,
 } from "@/lib/session-metrics";
-import type { StatsResponse } from "@/lib/types";
+import type { ApiMode, StatsResponse } from "@/lib/types";
 import { Badge, StatCell } from "@/components/ui";
 
 type StatsStripProps = {
@@ -16,6 +17,8 @@ type StatsStripProps = {
   refreshToken: number;
   /** Completed runs from browser session history (metadata only). */
   runs?: RunHistoryEntry[];
+  /** Reports the API mode from /api/stats so demo-only tools stay gated. */
+  onModeChange?: (mode: ApiMode) => void;
 };
 
 function describeStatsError(error: unknown): string {
@@ -28,37 +31,57 @@ function describeStatsError(error: unknown): string {
   return "Could not load API stats.";
 }
 
-export function StatsStrip({ refreshToken, runs = [] }: StatsStripProps) {
+export function StatsStrip({
+  refreshToken,
+  runs = [],
+  onModeChange,
+}: StatsStripProps) {
   const [data, setData] = useState<StatsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [manualBusy, setManualBusy] = useState(false);
   const [tick, setTick] = useState(0);
+  const requestIdRef = useRef(0);
+  const activeControllersRef = useRef<Set<AbortController>>(new Set());
   const metrics = deriveSessionMetrics(runs);
   const speedupLabel = formatSpeedupFactor(metrics.cacheSpeedupFactor);
   const speedupDetail =
     metrics.avgColdTotalMs !== null && metrics.avgCacheHitTotalMs !== null
-      ? `${formatDuration(metrics.avgColdTotalMs)} cold avg ÷ ${formatDuration(metrics.avgCacheHitTotalMs)} cache-hit avg`
+      ? metrics.avgCacheHitTotalMs > 0
+        ? `${formatDuration(metrics.avgColdTotalMs)} cold avg ÷ ${formatDuration(metrics.avgCacheHitTotalMs)} cache-hit avg`
+        : "cache-hit avg 0 ms — speedup unmeasurable"
       : "needs ≥1 cold run + ≥1 cache hit";
 
   useEffect(() => {
+    // Let a superseded /api/stats request finish and ignore its result instead
+    // of aborting it: rapid sequential refreshes (e.g. the 3-pass benchmark)
+    // would otherwise surface as spurious net::ERR_ABORTED failed requests.
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
     const controller = new AbortController();
+    const activeControllers = activeControllersRef.current;
+    activeControllers.add(controller);
 
     async function load(): Promise<void> {
       try {
         const stats = await fetchStats(controller.signal);
-        if (controller.signal.aborted) {
+        if (controller.signal.aborted || requestIdRef.current !== requestId) {
           return;
         }
         setData(stats);
         setError(null);
+        onModeChange?.(stats.mode);
       } catch (caught) {
         if (controller.signal.aborted || isAbortError(caught)) {
           return;
         }
+        if (requestIdRef.current !== requestId) {
+          return;
+        }
         setError(describeStatsError(caught));
       } finally {
-        if (!controller.signal.aborted) {
+        activeControllers.delete(controller);
+        if (!controller.signal.aborted && requestIdRef.current === requestId) {
           setLoading(false);
           setManualBusy(false);
         }
@@ -66,8 +89,19 @@ export function StatsStrip({ refreshToken, runs = [] }: StatsStripProps) {
     }
 
     void load();
-    return () => controller.abort();
-  }, [refreshToken, tick]);
+  }, [refreshToken, tick, onModeChange]);
+
+  useEffect(
+    () => () => {
+      // Unmount is the only time in-flight stats requests are cancelled.
+      requestIdRef.current += 1;
+      for (const controller of activeControllersRef.current) {
+        controller.abort();
+      }
+      activeControllersRef.current.clear();
+    },
+    [],
+  );
 
   function handleRefresh(): void {
     setManualBusy(true);
@@ -167,8 +201,18 @@ export function StatsStrip({ refreshToken, runs = [] }: StatsStripProps) {
       <div className="mt-3">
         <dl
           aria-label="Derived session metrics from recorded runs"
-          className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-paper/10 bg-paper/10"
+          className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-paper/10 bg-paper/10 sm:grid-cols-4"
         >
+          <StatCell
+            label="P50 latency"
+            value={formatLatencyMs(metrics.p50TotalMs)}
+            sub="all recorded runs"
+          />
+          <StatCell
+            label="P95 latency"
+            value={formatLatencyMs(metrics.p95TotalMs)}
+            sub="all recorded runs"
+          />
           <StatCell
             label="Cache speedup"
             value={speedupLabel}

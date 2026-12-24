@@ -214,7 +214,11 @@ export async function streamTryOn(
       }
     }
   } finally {
-    if (outcome !== null) {
+    // On a terminal event the API closes the SSE stream right after writing
+    // it, so let the server finish the response instead of cancelling the
+    // reader (which surfaces as a spurious net::ERR_ABORTED). On parse/protocol
+    // errors, cancel to release the connection immediately.
+    if (outcome === null) {
       try {
         await reader.cancel();
       } catch {

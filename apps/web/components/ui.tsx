@@ -93,15 +93,17 @@ export function StatCell({
   sub?: ReactNode;
 }) {
   return (
-    <div className="bg-ink-2 px-4 py-3">
-      <dt className="font-mono text-[10px] uppercase tracking-[0.18em] text-paper/40">
+    <div className="min-w-0 bg-ink-2 px-4 py-3">
+      <dt className="break-words font-mono text-[10px] uppercase tracking-[0.18em] text-paper/40">
         {label}
       </dt>
-      <dd className="mt-1 font-display text-xl leading-none text-paper sm:text-2xl">
+      <dd className="mt-1 break-words font-display text-xl leading-tight text-paper [overflow-wrap:anywhere] sm:text-2xl">
         {value}
       </dd>
       {sub ? (
-        <dd className="mt-1 font-mono text-[10px] text-paper/40">{sub}</dd>
+        <dd className="mt-1 break-words font-mono text-[10px] leading-4 text-paper/40">
+          {sub}
+        </dd>
       ) : null}
     </div>
   );

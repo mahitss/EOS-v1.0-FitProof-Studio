@@ -75,27 +75,32 @@ export function BeforeAfterSlider({
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
     const step = event.shiftKey ? 10 : 4;
-    let next: number | null = null;
+    let delta: number | null = null;
+    let absolute: number | null = null;
     switch (event.key) {
       case "ArrowLeft":
       case "ArrowDown":
-        next = position - step;
+        delta = -step;
         break;
       case "ArrowRight":
       case "ArrowUp":
-        next = position + step;
+        delta = step;
         break;
       case "Home":
-        next = 0;
+        absolute = 0;
         break;
       case "End":
-        next = 100;
+        absolute = 100;
         break;
       default:
         return;
     }
     event.preventDefault();
-    setPosition(clampPercent(next));
+    // Functional updates keep rapid key repeats accurate even if React batches
+    // several keydown events before the next render.
+    setPosition((current) =>
+      clampPercent(absolute !== null ? absolute : Math.round(current) + (delta ?? 0)),
+    );
   }
 
   const percent = Math.round(position);
@@ -108,81 +113,86 @@ export function BeforeAfterSlider({
       onPointerMove={handlePointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
+      onLostPointerCapture={endDrag}
       className={classNames(
-        "relative aspect-[4/5] w-full touch-none select-none overflow-hidden rounded-md border border-paper/15 bg-ink-3",
+        "relative aspect-[4/5] w-full touch-none select-none",
         eventCursorClass(dragging),
       )}
     >
-      {beforeSrc !== null ? (
-        // eslint-disable-next-line @next/next/no-img-element -- local blob preview is not compatible with next/image optimization
-        <img
-          src={beforeSrc}
-          alt={beforeAlt}
-          draggable={false}
-          className="pointer-events-none absolute inset-0 h-full w-full object-contain"
-        />
-      ) : (
-        <div className="absolute inset-0 flex items-center justify-center p-6 text-center font-mono text-[10px] uppercase tracking-[0.18em] text-paper/30">
-          Original photo preview unavailable
-        </div>
-      )}
-
-      {!afterFailed ? (
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{ clipPath: `inset(0 0 0 ${position}%)` }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- result URLs are dynamic remote Clothsy URLs */}
+      <div className="absolute inset-0 overflow-hidden rounded-md border border-paper/15 bg-ink-3">
+        {beforeSrc !== null ? (
+          // eslint-disable-next-line @next/next/no-img-element -- local blob preview is not compatible with next/image optimization
           <img
-            src={afterSrc}
-            alt={afterAlt}
+            src={beforeSrc}
+            alt={beforeAlt}
             draggable={false}
-            onError={() => setFailedAfterSrc(afterSrc)}
-            className="absolute inset-0 h-full w-full object-contain"
+            className="pointer-events-none absolute inset-0 h-full w-full object-contain"
           />
-        </div>
-      ) : (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-ink/90 p-6 text-center">
-          <p className="text-sm text-paper/75">
-            The result image could not be loaded in this browser.
-          </p>
-          <a
-            href={afterSrc}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-mono text-[11px] uppercase tracking-[0.16em] text-acid underline underline-offset-4"
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center p-6 text-center font-mono text-[10px] uppercase tracking-[0.18em] text-paper/50">
+            Original photo preview unavailable
+          </div>
+        )}
+
+        {!afterFailed ? (
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{ clipPath: `inset(0 0 0 ${position}%)` }}
           >
-            Open result directly ↗
-          </a>
-        </div>
-      )}
+            {/* eslint-disable-next-line @next/next/no-img-element -- result URLs are dynamic remote Clothsy URLs */}
+            <img
+              src={afterSrc}
+              alt={afterAlt}
+              draggable={false}
+              onError={() => setFailedAfterSrc(afterSrc)}
+              className="absolute inset-0 h-full w-full object-contain"
+            />
+          </div>
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-ink/90 p-6 text-center">
+            <p className="text-sm text-paper/75">
+              The result image could not be loaded in this browser.
+            </p>
+            <a
+              href={afterSrc}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-mono text-[11px] uppercase tracking-[0.16em] text-acid underline underline-offset-4"
+            >
+              Open result directly ↗
+            </a>
+          </div>
+        )}
 
-      <span className="pointer-events-none absolute left-3 top-3 rounded-sm bg-ink/75 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/85 backdrop-blur-sm">
-        {beforeLabel}
-      </span>
-      <span className="pointer-events-none absolute right-3 top-3 rounded-sm bg-ink/75 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-acid backdrop-blur-sm">
-        ✦ {afterLabel}
-      </span>
+        <span className="pointer-events-none absolute left-3 top-3 max-w-[46%] break-words rounded-sm bg-ink/75 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/85 backdrop-blur-sm">
+          {beforeLabel}
+        </span>
+        <span className="pointer-events-none absolute right-3 top-3 max-w-[46%] break-words rounded-sm bg-ink/75 px-2 py-1 text-right font-mono text-[10px] uppercase tracking-[0.16em] text-acid backdrop-blur-sm">
+          ✦ {afterLabel}
+        </span>
+      </div>
 
+      {/* Divider and handle live outside the overflow-hidden image frame so the
+          handle and its focus ring are never clipped at 0% or 100%. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 w-px bg-paper/90 shadow-[0_0_0_1px_rgba(12,12,11,0.45)]"
+        className="pointer-events-none absolute inset-y-0 w-px -translate-x-1/2 bg-paper/90 shadow-[0_0_0_1px_rgba(12,12,11,0.45)]"
         style={{ left: `${position}%` }}
       />
 
       <div
         role="slider"
-        tabIndex={0}
+        tabIndex={afterFailed ? -1 : 0}
         aria-label="Before and after comparison divider"
         aria-orientation="horizontal"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        aria-valuetext={`${percent}% before photo, ${afterVisible}% AI preview`}
+        aria-valuetext={`${percent}% revealed before photo, ${afterVisible}% AI preview`}
         onKeyDown={handleKeyDown}
         style={{ left: `${position}%` }}
         className={classNames(
-          "absolute top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full border-2 border-ink bg-acid text-ink shadow-[0_2px_18px_rgba(0,0,0,0.45)] transition-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid",
+          "absolute top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full border-2 border-ink bg-acid text-ink shadow-[0_2px_18px_rgba(0,0,0,0.45)] transition-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-paper",
           dragging && "scale-110",
         )}
       >
@@ -194,7 +204,7 @@ export function BeforeAfterSlider({
           strokeWidth="1.8"
           className="h-4 w-4"
         >
-          <path d="M9 7l-4 5 4 5M15 7l4 5-4 5" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M9 7l-5 5 5 5M15 7l4 5-4 5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </div>
     </div>

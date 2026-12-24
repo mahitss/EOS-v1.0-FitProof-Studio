@@ -289,12 +289,14 @@ function CompleteView({
               beforeLabel="Before · your photo"
               afterLabel="After · AI preview"
             />
-            <p className="mt-3 max-w-prose text-xs leading-5 text-paper/50">
+            <p className="mt-3 max-w-prose text-xs leading-5 text-paper/60">
               Drag the divider, or focus the handle and use the{" "}
-              <kbd className="font-mono text-paper/70">←</kbd>{" "}
-              <kbd className="font-mono text-paper/70">→</kbd> keys, to
-              compare. AI-generated preview — illustrative only; fit, fabric
-              and color may differ from the physical garment.
+              <kbd className="font-mono text-paper/80">←</kbd>{" "}
+              <kbd className="font-mono text-paper/80">→</kbd> keys (hold Shift
+              for 10% steps), <kbd className="font-mono text-paper/80">Home</kbd>{" "}
+              or <kbd className="font-mono text-paper/80">End</kbd>, to compare.
+              AI-generated preview — illustrative only; fit, fabric and color
+              may differ from the physical garment.
             </p>
 
             <div className="mt-3 rounded-md border border-amber-400/25 bg-amber-400/[0.04] px-3 py-2.5">

@@ -15,6 +15,7 @@ import {
 } from "@/lib/history";
 import {
   deriveSessionMetrics,
+  formatLatencyMs,
   formatSpeedupFactor,
 } from "@/lib/session-metrics";
 import {
@@ -24,10 +25,25 @@ import {
   downloadTextFile,
   telemetryFilename,
 } from "@/lib/telemetry-export";
+import type { ApiMode } from "@/lib/types";
+
+export type BenchmarkControl = {
+  /** API mode reported by /healthz or /api/stats; null until known. */
+  backendMode: ApiMode | null;
+  /** Inputs ready, consent checked, and no run in flight. */
+  eligible: boolean;
+  running: boolean;
+  pass: number;
+  total: number;
+  message: string | null;
+  disabledReason: string | null;
+};
 
 type RunHistoryProps = {
   runs: RunHistoryEntry[];
   onClear: () => void;
+  benchmark?: BenchmarkControl;
+  onRunBenchmark?: () => void;
 };
 
 const SOURCE_BADGES: Record<RunSourceLabel, { tone: BadgeTone; label: string }> = {
@@ -310,7 +326,12 @@ function AbComparisonDrawer({
   );
 }
 
-export function RunHistory({ runs, onClear }: RunHistoryProps) {
+export function RunHistory({
+  runs,
+  onClear,
+  benchmark,
+  onRunBenchmark,
+}: RunHistoryProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [lastExport, setLastExport] = useState<string | null>(null);
   const closeComparison = useCallback(() => setSelectedIds([]), []);
@@ -318,8 +339,38 @@ export function RunHistory({ runs, onClear }: RunHistoryProps) {
   const speedupLabel = formatSpeedupFactor(metrics.cacheSpeedupFactor);
   const speedupDetail =
     metrics.avgColdTotalMs !== null && metrics.avgCacheHitTotalMs !== null
-      ? `${formatDuration(metrics.avgColdTotalMs)} ÷ ${formatDuration(metrics.avgCacheHitTotalMs)} avg`
+      ? metrics.avgCacheHitTotalMs > 0
+        ? `${formatDuration(metrics.avgColdTotalMs)} ÷ ${formatDuration(metrics.avgCacheHitTotalMs)} avg`
+        : "cache-hit avg 0 ms — speedup unmeasurable"
       : "needs ≥1 cold run + ≥1 cache hit";
+  const coldVsHitLabel =
+    metrics.avgColdTotalMs !== null && metrics.avgCacheHitTotalMs !== null
+      ? `${formatDuration(metrics.avgColdTotalMs)} / ${formatDuration(metrics.avgCacheHitTotalMs)}`
+      : "—";
+  const preflightPercentDetail =
+    metrics.preflightSavedPercent === null
+      ? `${metrics.totalRuns} recorded run${metrics.totalRuns === 1 ? "" : "s"}`
+      : `${metrics.preflightSavedPercent.toFixed(1)}% of original bytes · ${metrics.totalRuns} run${metrics.totalRuns === 1 ? "" : "s"}`;
+  const benchmarkMode = benchmark?.backendMode ?? null;
+  const benchmarkLive = benchmarkMode === "live";
+  const benchmarkReady =
+    benchmark !== undefined &&
+    benchmarkMode === "demo" &&
+    benchmark.eligible &&
+    !benchmark.running;
+  const benchmarkLabel = benchmarkLive
+    ? "Demo mode only"
+    : benchmark?.running
+      ? `Benchmarking ${benchmark.pass}/${benchmark.total}…`
+      : "Run 3× Benchmark";
+  const benchmarkTitle = benchmarkLive
+    ? "The API is in live mode — the 3-pass benchmark only runs in demo mode so it never spends live Clothsy credits."
+    : benchmarkMode === null
+      ? "Waiting for the API mode from /healthz or /api/stats."
+      : benchmark?.running
+        ? "Benchmark in progress — 1 cold run followed by 2 repeat runs."
+        : (benchmark?.disabledReason ??
+          "Demo-only: 1 cold run + 2 repeat runs through the real pipeline (never calls Clothsy).");
 
   const activeSelection = selectedIds
     .map((id) => runs.find((run) => run.id === id))
@@ -393,6 +444,29 @@ export function RunHistory({ runs, onClear }: RunHistoryProps) {
           {runs.length} / 20 runs saved
         </p>
         <div className="flex flex-wrap items-center gap-2">
+          {benchmark !== undefined ? (
+            <button
+              type="button"
+              onClick={onRunBenchmark}
+              disabled={!benchmarkReady}
+              aria-busy={benchmark.running}
+              title={benchmarkTitle}
+              className={classNames(
+                "inline-flex h-8 items-center gap-1.5 rounded-sm border px-3 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40",
+                benchmarkReady
+                  ? "border-acid/50 bg-acid/10 text-acid hover:bg-acid hover:text-ink"
+                  : "border-paper/20 text-paper/75",
+              )}
+            >
+              {benchmark.running ? (
+                <span
+                  aria-hidden="true"
+                  className="h-3 w-3 animate-spin rounded-full border-2 border-paper/25 border-t-current"
+                />
+              ) : null}
+              {benchmarkLabel}
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => handleExport("json")}
@@ -421,7 +495,7 @@ export function RunHistory({ runs, onClear }: RunHistoryProps) {
           <button
             type="button"
             onClick={handleClear}
-            disabled={runs.length === 0}
+            disabled={runs.length === 0 || (benchmark?.running ?? false)}
             className="inline-flex h-8 items-center rounded-sm border border-paper/15 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/55 transition-colors hover:border-coral/50 hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40"
           >
             Clear history
@@ -433,11 +507,47 @@ export function RunHistory({ runs, onClear }: RunHistoryProps) {
         {selectionHint}
         {lastExport !== null ? ` ${lastExport}.` : ""}
       </p>
+      {benchmark?.message !== null &&
+      benchmark?.message !== undefined ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className={classNames(
+            "mt-2 rounded-sm border px-3 py-2 text-xs leading-5",
+            benchmark.running
+              ? "border-acid/30 bg-acid/[0.04] text-paper/75"
+              : "border-paper/15 bg-paper/[0.03] text-paper/60",
+          )}
+        >
+          {benchmark.message}
+        </p>
+      ) : null}
+      {benchmarkLive ? (
+        <p className="mt-2 text-xs leading-5 text-paper/45">
+          The 3× benchmark is available only while the API runs in demo mode —
+          it never spends live Clothsy credits.
+        </p>
+      ) : null}
 
       <dl
         aria-label="Derived session metrics from recorded runs"
-        className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-paper/10 bg-paper/10"
+        className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-paper/10 bg-paper/10 sm:grid-cols-3"
       >
+        <StatCell
+          label="P50 total latency"
+          value={formatLatencyMs(metrics.p50TotalMs)}
+          sub="nearest-rank · all recorded runs"
+        />
+        <StatCell
+          label="P95 total latency"
+          value={formatLatencyMs(metrics.p95TotalMs)}
+          sub="nearest-rank · all recorded runs"
+        />
+        <StatCell
+          label="Cold / cache-hit avg"
+          value={coldVsHitLabel}
+          sub={`${metrics.coldRuns} cold · ${metrics.cacheHits} cache hit${metrics.cacheHits === 1 ? "" : "s"}`}
+        />
         <StatCell
           label="Cache speedup"
           value={speedupLabel}
@@ -447,6 +557,11 @@ export function RunHistory({ runs, onClear }: RunHistoryProps) {
           label="Credits saved"
           value={metrics.creditsSaved}
           sub={`${metrics.cacheHits} cache hit${metrics.cacheHits === 1 ? "" : "s"} · saved upstream calls`}
+        />
+        <StatCell
+          label="Pre-flight bytes saved"
+          value={formatBytes(metrics.preflightSavedBytes)}
+          sub={preflightPercentDetail}
         />
       </dl>
 

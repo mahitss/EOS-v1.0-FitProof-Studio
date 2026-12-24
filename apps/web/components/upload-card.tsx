@@ -287,7 +287,7 @@ export function UploadCard({
             }}
             onDrop={handleDrop}
             className={classNames(
-              "relative flex min-h-[132px] flex-col items-center justify-center gap-1.5 rounded-md border border-dashed px-4 py-5 text-center transition-colors",
+              "relative flex min-h-[132px] flex-col items-center justify-center gap-1.5 rounded-md border border-dashed px-4 py-5 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-acid",
               dragging
                 ? "border-acid bg-acid/[0.06]"
                 : "border-paper/20 bg-paper/[0.02] hover:border-paper/40",
