@@ -2,13 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { ApiFetchError, fetchStats } from "@/lib/api";
-import { formatAvgMs, isAbortError } from "@/lib/format";
+import { formatAvgMs, formatDuration, isAbortError } from "@/lib/format";
+import type { RunHistoryEntry } from "@/lib/history";
+import {
+  deriveSessionMetrics,
+  formatSpeedupFactor,
+} from "@/lib/session-metrics";
 import type { StatsResponse } from "@/lib/types";
 import { Badge, StatCell } from "@/components/ui";
 
 type StatsStripProps = {
   /** Bump after each run to refresh the aggregates from the API. */
   refreshToken: number;
+  /** Completed runs from browser session history (metadata only). */
+  runs?: RunHistoryEntry[];
 };
 
 function describeStatsError(error: unknown): string {
@@ -21,12 +28,18 @@ function describeStatsError(error: unknown): string {
   return "Could not load API stats.";
 }
 
-export function StatsStrip({ refreshToken }: StatsStripProps) {
+export function StatsStrip({ refreshToken, runs = [] }: StatsStripProps) {
   const [data, setData] = useState<StatsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [manualBusy, setManualBusy] = useState(false);
   const [tick, setTick] = useState(0);
+  const metrics = deriveSessionMetrics(runs);
+  const speedupLabel = formatSpeedupFactor(metrics.cacheSpeedupFactor);
+  const speedupDetail =
+    metrics.avgColdTotalMs !== null && metrics.avgCacheHitTotalMs !== null
+      ? `${formatDuration(metrics.avgColdTotalMs)} cold avg ÷ ${formatDuration(metrics.avgCacheHitTotalMs)} cache-hit avg`
+      : "needs ≥1 cold run + ≥1 cache hit";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -150,6 +163,24 @@ export function StatsStrip({ refreshToken }: StatsStripProps) {
           Showing the last successful snapshot — refresh failed: {error}
         </p>
       ) : null}
+
+      <div className="mt-3">
+        <dl
+          aria-label="Derived session metrics from recorded runs"
+          className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-paper/10 bg-paper/10"
+        >
+          <StatCell
+            label="Cache speedup"
+            value={speedupLabel}
+            sub={speedupDetail}
+          />
+          <StatCell
+            label="Credits saved"
+            value={metrics.creditsSaved}
+            sub={`${metrics.cacheHits} cache hit${metrics.cacheHits === 1 ? "" : "s"} · saved upstream calls`}
+          />
+        </dl>
+      </div>
     </section>
   );
 }

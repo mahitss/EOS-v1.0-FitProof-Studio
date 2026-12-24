@@ -74,6 +74,9 @@ export default function Home() {
   const [run, setRun] = useState<RunState>({ status: "idle" });
   const [statsRefreshToken, setStatsRefreshToken] = useState(0);
   const [history, setHistory] = useState<RunHistoryEntry[]>([]);
+  const [resultCompletedAt, setResultCompletedAt] = useState<number | null>(
+    null,
+  );
 
   const runIdRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -211,6 +214,7 @@ export default function Home() {
       if (outcome.kind === "complete") {
         const result = outcome.event;
         const timestamp = Date.now();
+        setResultCompletedAt(timestamp);
         const originalBytes = person.originalBytes + garment.originalBytes;
         const optimizedBytes = person.optimizedBytes + garment.optimizedBytes;
         const entry: RunHistoryEntry = {
@@ -359,7 +363,7 @@ export default function Home() {
           </div>
 
           <div className="mt-10">
-            <StatsStrip refreshToken={statsRefreshToken} />
+            <StatsStrip refreshToken={statsRefreshToken} runs={history} />
           </div>
         </section>
 
@@ -397,7 +401,7 @@ export default function Home() {
               <PanelHeading
                 index="02 / Title"
                 title="Name the garment"
-                description="Guided fields keep titles specific and consistent. 3–120 plain-text characters."
+                description="Start from a preset or build with guided fields. The live quality score is advisory only; 3–120 plain-text characters still governs submission."
               />
               <TitleBuilder title={title} onChange={setTitle} disabled={streaming} />
             </Panel>
@@ -525,6 +529,7 @@ export default function Home() {
                 personPreviewUrl={person !== null ? personPreviewUrl : null}
                 canRetry={canGenerate}
                 onRetry={() => void runTryOn()}
+                completedAt={resultCompletedAt}
               />
             </Panel>
           </div>
@@ -549,7 +554,7 @@ export default function Home() {
             AI-generated and illustrative only.
           </p>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-            M006.1 · Quality intelligence
+            M007.1 · Accuracy polish
           </p>
         </div>
       </footer>
