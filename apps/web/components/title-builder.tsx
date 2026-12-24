@@ -113,10 +113,10 @@ const QUALITY_TONES: Record<TitleQualityLabel, BadgeTone> = {
 };
 
 const QUALITY_CHECKS: Array<{ key: keyof TitleFields; label: string }> = [
-  { key: "garment", label: "Garment" },
   { key: "color", label: "Color" },
   { key: "fabric", label: "Fabric" },
-  { key: "cut", label: "Fit" },
+  { key: "cut", label: "Cut" },
+  { key: "garment", label: "Garment" },
 ];
 
 export function TitleBuilder({
@@ -393,6 +393,36 @@ export function TitleBuilder({
               </div>
             </div>
 
+            <ul
+              aria-label="Title score breakdown"
+              className="mt-2 flex flex-wrap gap-1.5"
+            >
+              {QUALITY_CHECKS.map((check) => {
+                const met = quality.signals[check.key];
+                const stateLabel = met ? "present" : "missing";
+                return (
+                  <li
+                    key={check.key}
+                    data-title-check={check.key}
+                    data-check-state={stateLabel}
+                    aria-label={`${check.label}: ${stateLabel}`}
+                    title={`${check.label}: ${stateLabel}`}
+                    className={classNames(
+                      "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em]",
+                      met
+                        ? "border-acid/45 bg-acid/10 text-acid"
+                        : "border-paper/20 bg-paper/[0.03] text-paper/45",
+                    )}
+                  >
+                    <span aria-hidden="true" className="text-[11px] leading-none">
+                      {met ? "✓" : "○"}
+                    </span>
+                    <span>{check.label}</span>
+                  </li>
+                );
+              })}
+            </ul>
+
             <div
               aria-hidden="true"
               className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-paper/10"
@@ -409,32 +439,6 @@ export function TitleBuilder({
                 style={{ width: `${quality.score}%` }}
               />
             </div>
-
-            <ul
-              aria-label="Title quality checks"
-              className="mt-2 flex flex-wrap gap-1.5"
-            >
-              {QUALITY_CHECKS.map((check) => {
-                const met = quality.signals[check.key];
-                return (
-                  <li
-                    key={check.key}
-                    className={classNames(
-                      "inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em]",
-                      met
-                        ? "border-acid/35 bg-acid/10 text-acid"
-                        : "border-paper/15 text-paper/40",
-                    )}
-                  >
-                    <span>{check.label}</span>
-                    <span aria-hidden="true">{met ? "✓" : "·"}</span>
-                    <span className="sr-only">
-                      {met ? "present" : "missing"}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
 
             {quality.warnings.length > 0 ? (
               <ul className="mt-2 space-y-1 text-xs leading-5 text-amber-300/90">
