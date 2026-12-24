@@ -37,3 +37,149 @@ body {
 summary::-webkit-details-marker {
   display: none;
 }
+
+/* ========================================================================
+   Motion & reduced-motion polish (M015.1)
+   - Only opacity + transform are animated (GPU-friendly, no layout thrash).
+   - Non-essential motion is gated behind prefers-reduced-motion:
+     no-preference and fully disabled under reduce.
+   ======================================================================== */
+
+/* Subtle enter/fade for the showcase sheet and architecture detail drawer. */
+@media (prefers-reduced-motion: no-preference) {
+  .showcase-enter {
+    animation: showcaseFadeIn 0.45s cubic-bezier(0.2, 0, 0, 1) both;
+  }
+  .arch-detail-enter {
+    animation: archDetailFade 0.35s cubic-bezier(0.2, 0, 0, 1) both;
+  }
+  .result-card-enter {
+    animation: resultCardFade 0.4s cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  @keyframes showcaseFadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes archDetailFade {
+    from {
+      opacity: 0;
+      transform: translateX(-6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+  @keyframes resultCardFade {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .showcase-enter,
+  .arch-detail-enter,
+  .result-card-enter {
+    animation: none !important;
+  }
+  /* Respect the user's request to minimize motion everywhere practical. */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ========================================================================
+   Showcase Mode print tear-sheet (M015.1)
+   Printing the showcase produces a single-page editorial sheet without
+   modal chrome or action buttons.
+   ======================================================================== */
+@media print {
+  .showcase-no-print {
+    display: none !important;
+  }
+  .showcase-printing * {
+    visibility: hidden !important;
+  }
+  .showcase-printing .showcase-sheet * {
+    visibility: visible !important;
+  }
+  .showcase-printing .showcase-sheet {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: var(--color-paper) !important;
+    color: var(--color-ink) !important;
+  }
+  .showcase-printing .showcase-sheet .border {
+    border-color: rgba(12, 12, 11, 0.25) !important;
+  }
+  .showcase-printing .showcase-sheet .bg-ink,
+  .showcase-printing .showcase-sheet .bg-ink\/30,
+  .showcase-printing .showcase-sheet .bg-ink\/40,
+  .showcase-printing .showcase-sheet .bg-ink\/60 {
+    background: var(--color-paper) !important;
+  }
+  .showcase-printing .showcase-sheet .bg-acid\/10,
+  .showcase-printing .showcase-sheet .bg-acid\/60,
+  .showcase-printing .showcase-sheet .bg-acid\/\[0\.06\] {
+    background: rgba(215, 255, 69, 0.12) !important;
+  }
+  .showcase-printing .showcase-sheet .text-paper,
+  .showcase-printing .showcase-sheet .text-paper\/70,
+  .showcase-printing .showcase-sheet .text-paper\/65,
+  .showcase-printing .showcase-sheet .text-paper\/60,
+  .showcase-printing .showcase-sheet .text-paper\/50,
+  .showcase-printing .showcase-sheet .text-paper\/45,
+  .showcase-printing .showcase-sheet .text-paper\/40,
+  .showcase-printing .showcase-sheet .text-paper\/35,
+  .showcase-printing .showcase-sheet .text-paper\/20,
+  .showcase-printing .showcase-sheet .text-paper\/30,
+  .showcase-printing .showcase-sheet .text-paper\/25 {
+    color: var(--color-ink) !important;
+  }
+  .showcase-printing .showcase-sheet .text-acid {
+    color: #0c0c0b !important;
+  }
+  .showcase-printing .showcase-sheet .text-ink {
+    color: var(--color-ink) !important;
+  }
+  .showcase-printing .showcase-sheet a {
+    color: var(--color-ink) !important;
+    text-decoration: underline !important;
+  }
+  .showcase-printing body {
+    background: var(--color-paper) !important;
+    color: var(--color-ink) !important;
+  }
+  .showcase-printing .showcase-sheet .BeforeAfterSlider,
+  .showcase-printing .showcase-sheet [data-before-after-slider] {
+    break-inside: avoid !important;
+  }
+}
+

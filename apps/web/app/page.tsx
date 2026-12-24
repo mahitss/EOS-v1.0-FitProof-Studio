@@ -11,6 +11,8 @@ import { PrivacyProof } from "@/components/privacy-proof";
 import { ResultPanel, type ResultLookbookInfo } from "@/components/result-panel";
 import { RunHistory, type BenchmarkControl } from "@/components/run-history";
 import { ShortcutsModal } from "@/components/shortcuts-modal";
+import { ShowcaseModal } from "@/components/showcase-modal";
+import { ArchitectureFlow } from "@/components/architecture-flow";
 import {
   SAMPLE_PAIRS,
   SampleGallery,
@@ -130,6 +132,8 @@ export default function Home() {
   const [backendMode, setBackendMode] = useState<ApiMode | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
+  const [showcaseOpen, setShowcaseOpen] = useState(false);
+  const closeShowcase = useCallback(() => setShowcaseOpen(false), []);
   const [walkthroughDismissed, setWalkthroughDismissed] = useState(false);
   // Bumped on Reset studio to remount the upload cards, sample gallery and
   // title builder so their internal state (errors, pending preflight, direct
@@ -751,6 +755,15 @@ export default function Home() {
       if (event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
+      if (event.key === "s" || event.key === "S") {
+        // 'S' opens the editorial showcase; ignored while typing in a field.
+        if (isEditableShortcutTarget(event.target)) {
+          return;
+        }
+        event.preventDefault();
+        setShowcaseOpen((open) => !open);
+        return;
+      }
       if (event.key !== "?") {
         return;
       }
@@ -801,6 +814,17 @@ export default function Home() {
               ?
             </button>
             <BackendStatus onModeChange={setBackendMode} />
+            <button
+              type="button"
+              onClick={() => setShowcaseOpen((open) => !open)}
+              aria-label="Open editorial showcase"
+              aria-haspopup="dialog"
+              aria-expanded={showcaseOpen}
+              title="Open the editorial showcase presentation"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-paper/20 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/60 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+            >
+              Showcase
+            </button>
           </div>
         </div>
       </header>
@@ -845,6 +869,10 @@ export default function Home() {
             />
           </div>
         </section>
+
+        <div className="mx-auto max-w-7xl px-5 pb-10 sm:px-8">
+          <ArchitectureFlow />
+        </div>
 
         <div className="mx-auto grid max-w-7xl gap-6 px-5 pb-10 sm:px-8 lg:grid-cols-12 lg:items-start">
           <div className="flex flex-col gap-6 lg:col-span-5">
@@ -1095,6 +1123,16 @@ export default function Home() {
           </div>
         </div>
       </footer>
+      <ShowcaseModal
+        open={showcaseOpen}
+        onClose={closeShowcase}
+        result={run.status === "complete" ? run.result : null}
+        personPreviewUrl={person !== null ? personPreviewUrl : null}
+        garmentTitle={title}
+        completedAt={resultCompletedAt}
+        lookbook={lookbookInfo}
+        history={history}
+      />
       <ShortcutsModal open={shortcutsOpen} onClose={closeShortcuts} />
     </div>
   );
