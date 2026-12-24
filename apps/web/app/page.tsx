@@ -3,12 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import { BackendStatus } from "@/components/backend-status";
 import { ResultPanel } from "@/components/result-panel";
+import { RunHistory } from "@/components/run-history";
 import { StatsStrip } from "@/components/stats-strip";
 import { TitleBuilder } from "@/components/title-builder";
 import { UploadCard } from "@/components/upload-card";
 import { Badge, Panel, PanelHeading, type BadgeTone } from "@/components/ui";
 import { API_CONFIGURED } from "@/lib/api";
-import { classNames, isAbortError } from "@/lib/format";
+import { classNames, isAbortError, safeHttpUrl } from "@/lib/format";
+import {
+  appendRunHistory,
+  clearRunHistory,
+  loadRunHistory,
+  saveRunHistory,
+  type RunHistoryEntry,
+} from "@/lib/history";
 import type { PreflightResult } from "@/lib/preflight";
 import type { RunFailure, RunState, RunStatus } from "@/lib/run";
 import { validateGarmentTitle } from "@/lib/title";
@@ -65,11 +73,22 @@ export default function Home() {
   const [consent, setConsent] = useState(false);
   const [run, setRun] = useState<RunState>({ status: "idle" });
   const [statsRefreshToken, setStatsRefreshToken] = useState(0);
+  const [history, setHistory] = useState<RunHistoryEntry[]>([]);
 
   const runIdRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const statsSettleTimerRef = useRef<number | null>(null);
+  const historyRef = useRef<RunHistoryEntry[]>([]);
   const personPreviewUrl = useObjectUrl(person?.blob ?? null);
+
+  useEffect(() => {
+    // Run history lives in localStorage; load it after mount so SSR and the
+    // first client render agree.
+    const loaded = loadRunHistory();
+    historyRef.current = loaded;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is an external store that can only be read on the client after mount
+    setHistory(loaded);
+  }, []);
 
   useEffect(
     () => () => {
@@ -81,6 +100,18 @@ export default function Home() {
     },
     [],
   );
+
+  function commitHistory(next: RunHistoryEntry[]): void {
+    historyRef.current = next;
+    setHistory(next);
+    saveRunHistory(next);
+  }
+
+  function handleClearHistory(): void {
+    clearRunHistory();
+    historyRef.current = [];
+    setHistory([]);
+  }
 
   const titleCheck = validateGarmentTitle(title);
   const streaming = run.status === "streaming";
@@ -179,6 +210,25 @@ export default function Home() {
 
       if (outcome.kind === "complete") {
         const result = outcome.event;
+        const timestamp = Date.now();
+        const originalBytes = person.originalBytes + garment.originalBytes;
+        const optimizedBytes = person.optimizedBytes + garment.optimizedBytes;
+        const entry: RunHistoryEntry = {
+          id: `run-${timestamp}-${runId}`,
+          timestamp,
+          garmentTitle: requestTitle,
+          mode: result.is_demo ? "demo" : "live",
+          cacheHit: result.cache_hit,
+          creditsUsed: result.credits_used,
+          resultUrl: result.is_demo ? "" : (safeHttpUrl(result.result_url) ?? ""),
+          timingsMs: { ...result.timings_ms },
+          preflightSavings: {
+            originalBytes,
+            optimizedBytes,
+            savedBytes: Math.max(0, originalBytes - optimizedBytes),
+          },
+        };
+        commitHistory(appendRunHistory(historyRef.current, entry));
         setRun((previous) =>
           previous.status === "streaming" && previous.runId === runId
             ? {
@@ -313,7 +363,7 @@ export default function Home() {
           </div>
         </section>
 
-        <div className="mx-auto grid max-w-7xl gap-6 px-5 pb-20 sm:px-8 lg:grid-cols-12 lg:items-start">
+        <div className="mx-auto grid max-w-7xl gap-6 px-5 pb-10 sm:px-8 lg:grid-cols-12 lg:items-start">
           <div className="flex flex-col gap-6 lg:col-span-5">
             <Panel>
               <PanelHeading
@@ -479,6 +529,17 @@ export default function Home() {
             </Panel>
           </div>
         </div>
+
+        <section className="mx-auto max-w-7xl px-5 pb-20 sm:px-8">
+          <Panel>
+            <PanelHeading
+              index="05 / History"
+              title="Run history & A/B compare"
+              description="Completed runs from this browser session, stored as metadata only (never photos or image bytes). Select any two runs to compare, or export an honest JSON/Markdown telemetry report."
+            />
+            <RunHistory runs={history} onClear={handleClearHistory} />
+          </Panel>
+        </section>
       </main>
 
       <footer className="border-t border-paper/10">
@@ -488,7 +549,7 @@ export default function Home() {
             AI-generated and illustrative only.
           </p>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-            M003.1 · Web studio
+            M006.1 · Quality intelligence
           </p>
         </div>
       </footer>
