@@ -31,6 +31,10 @@ type PreflightSummary = {
   sizeLabel: string;
   metaLabel: string;
   hasMetadata: boolean;
+  /** True when the original bytes were kept because nothing needed stripping. */
+  keptOriginal: boolean;
+  /** MIME type that will actually be uploaded. */
+  outputType: string;
 };
 
 type InspectorInput = {
@@ -73,10 +77,13 @@ function summarizePreflight(
   }
   const savedBytes = originalBytes - optimizedBytes;
   const savedPercent = Math.round((savedBytes / originalBytes) * 100);
+  const keptOriginal = result.keptOriginal === true;
   const sizeLabel =
-    savedBytes >= 0
-      ? `${formatBytes(originalBytes)} → ${formatBytes(optimizedBytes)} · ${savedPercent}% saved`
-      : `${formatBytes(originalBytes)} → ${formatBytes(optimizedBytes)} · ${savedPercent}% saved (re-encoded larger)`;
+    keptOriginal && savedBytes === 0
+      ? `${formatBytes(originalBytes)} → ${formatBytes(optimizedBytes)} · 0% saved (original kept)`
+      : savedBytes >= 0
+        ? `${formatBytes(originalBytes)} → ${formatBytes(optimizedBytes)} · ${savedPercent}% saved`
+        : `${formatBytes(originalBytes)} → ${formatBytes(optimizedBytes)} · ${savedPercent}% saved (re-encoded larger)`;
 
   const hasDimensions =
     Number.isFinite(result.width) &&
@@ -120,6 +127,8 @@ function summarizePreflight(
     sizeLabel,
     metaLabel: hasMetadata ? metaParts.join(" · ") : "Stripped locally",
     hasMetadata,
+    keptOriginal,
+    outputType: result.outputType,
   };
 }
 
@@ -138,14 +147,46 @@ export function PrivacyProof({
 }: PrivacyProofProps) {
   const optimizedCount = (personOptimized ? 1 : 0) + (garmentOptimized ? 1 : 0);
   const bothOptimized = personOptimized && garmentOptimized;
+  const inspectorInputs: InspectorInput[] = [
+    {
+      key: "person",
+      label: "Person photo",
+      ready: personOptimized || person !== null,
+      summary: summarizePreflight(person),
+    },
+    {
+      key: "garment",
+      label: "Garment photo",
+      ready: garmentOptimized || garment !== null,
+      summary: summarizePreflight(garment),
+    },
+  ];
+  const keptOriginalCount = inspectorInputs.filter(
+    (input) => input.summary?.keptOriginal === true,
+  ).length;
+  let exifDetail: string;
+  if (!bothOptimized) {
+    exifDetail = `${optimizedCount} of 2 photos optimized in your browser — EXIF/GPS is stripped as each image passes pre-flight.`;
+  } else if (keptOriginalCount === 2) {
+    exifDetail =
+      "Both photos are already small, within bounds and metadata-free — original bytes kept as-is before upload.";
+  } else if (keptOriginalCount === 1) {
+    exifDetail =
+      "One photo was already metadata-free and kept as-is; the other was re-encoded through a browser canvas before any network request.";
+  } else {
+    exifDetail =
+      "Both photos re-encoded through a browser canvas before any network request.";
+  }
   const rows: ProofRow[] = [
     {
       key: "exif",
       label: "EXIF metadata",
-      value: bothOptimized ? "Stripped locally" : "Pending upload",
-      detail: bothOptimized
-        ? "Both photos re-encoded through a browser canvas before any network request."
-        : `${optimizedCount} of 2 photos optimized in your browser — EXIF/GPS is stripped as each image passes pre-flight.`,
+      value: !bothOptimized
+        ? "Pending upload"
+        : keptOriginalCount === 2
+          ? "Verified metadata-free"
+          : "Stripped locally",
+      detail: exifDetail,
       tone: bothOptimized ? "ok" : "idle",
     },
     {
@@ -163,21 +204,6 @@ export function PrivacyProof({
       detail:
         "The browser calls the FitProof API only; the upstream provider key is read server-side and never shipped to the client.",
       tone: "ok",
-    },
-  ];
-
-  const inspectorInputs: InspectorInput[] = [
-    {
-      key: "person",
-      label: "Person photo",
-      ready: personOptimized || person !== null,
-      summary: summarizePreflight(person),
-    },
-    {
-      key: "garment",
-      label: "Garment photo",
-      ready: garmentOptimized || garment !== null,
-      summary: summarizePreflight(garment),
     },
   ];
 
@@ -254,6 +280,8 @@ export function PrivacyProof({
               data-saved-bytes={input.summary?.savedBytes}
               data-saved-percent={input.summary?.savedPercent}
               data-has-metadata={input.summary?.hasMetadata}
+              data-kept-original={input.summary?.keptOriginal}
+              data-output-type={input.summary?.outputType}
               className="min-w-0 break-words text-xs leading-5 [overflow-wrap:anywhere]"
             >
               <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-paper/40">

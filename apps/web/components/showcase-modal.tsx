@@ -9,7 +9,7 @@ import { scoreTitleQuality } from "@/lib/title";
 import { Badge } from "@/components/ui";
 import { BeforeAfterSlider } from "@/components/before-after-slider";
 import { LatencyWaterfall } from "@/components/latency-waterfall";
-import type { CompleteEvent } from "@/lib/types";
+import type { ApiMode, CompleteEvent } from "@/lib/types";
 import type { ResultLookbookInfo } from "@/components/result-panel";
 import type { RunHistoryEntry } from "@/lib/history";
 
@@ -41,6 +41,25 @@ type ShowcaseModalProps = {
    * auto-checking 18+ consent.
    */
   onStartFreshDemo?: (() => void) | null;
+  /** True only after /healthz succeeded in this tab; drives the readiness dot. */
+  apiReachable: boolean;
+  /** Mode reported by /healthz, shown as factual readiness detail. */
+  apiMode: ApiMode | null;
+  /** True when both person and garment photos have finished pre-flight. */
+  inputsLoaded: boolean;
+  /** True when both pre-flight results are valid, API-acceptable blobs. */
+  preflightReady: boolean;
+  /** React-state mirror of the 18+ consent checkbox; never mutated here. */
+  consentConfirmed: boolean;
+};
+
+type ReadinessKey = "api" | "inputs" | "preflight" | "consent";
+
+type ReadinessCheck = {
+  key: ReadinessKey;
+  label: string;
+  met: boolean;
+  detail: string;
 };
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -75,6 +94,11 @@ export function ShowcaseModal({
   history,
   historicalEntry = null,
   onStartFreshDemo = null,
+  apiReachable,
+  apiMode,
+  inputsLoaded,
+  preflightReady,
+  consentConfirmed,
 }: ShowcaseModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -278,6 +302,42 @@ export function ShowcaseModal({
     { key: "cut", label: "Cut", met: quality.signals.cut },
   ];
 
+  // Compact, factual 4-dot readiness bar derived strictly from live React
+  // state: /healthz reachability, loaded inputs, valid pre-flight output and
+  // the user's manual 18+ consent. It only observes and never checks consent.
+  const readinessChecks: ReadinessCheck[] = [
+    {
+      key: "api",
+      label: "API",
+      met: apiReachable,
+      detail: apiReachable
+        ? apiMode !== null
+          ? `${apiMode} mode`
+          : "reachable"
+        : "not reachable",
+    },
+    {
+      key: "inputs",
+      label: "Inputs",
+      met: inputsLoaded,
+      detail: inputsLoaded ? "2/2 photos" : "0/2 photos",
+    },
+    {
+      key: "preflight",
+      label: "Pre-flight",
+      met: preflightReady,
+      detail: preflightReady ? "outputs valid" : "awaiting both photos",
+    },
+    {
+      key: "consent",
+      label: "Consent",
+      met: consentConfirmed,
+      detail: consentConfirmed ? "verified" : "awaiting 18+ tick",
+    },
+  ];
+  const readinessCount = readinessChecks.filter((check) => check.met).length;
+  const demoReady = readinessCount === readinessChecks.length;
+
   return (
     <div
       data-showcase-modal="true"
@@ -342,6 +402,65 @@ export function ShowcaseModal({
               Close
             </button>
           </div>
+        </div>
+
+        <div
+          data-demo-readiness="true"
+          data-readiness-all-ready={demoReady}
+          data-readiness-count={readinessCount}
+          aria-label={`Demo readiness: ${readinessCount} of ${readinessChecks.length} checks ready`}
+          className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-paper/10 bg-ink px-5 py-2.5 sm:px-6 showcase-no-print"
+        >
+          <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-paper/45">
+            Demo readiness
+          </span>
+          <span
+            data-readiness-count-label="true"
+            className={classNames(
+              "inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em]",
+              demoReady
+                ? "border-acid/50 bg-acid/10 text-acid"
+                : "border-paper/20 bg-paper/[0.03] text-paper/55",
+            )}
+          >
+            {readinessCount}/{readinessChecks.length}
+            {demoReady ? " ready" : ""}
+          </span>
+          <ul
+            aria-label="Demo readiness checks"
+            className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"
+          >
+            {readinessChecks.map((check) => (
+              <li
+                key={check.key}
+                data-readiness-item={check.key}
+                data-readiness-state={check.met ? "ready" : "pending"}
+                title={`${check.label}: ${check.detail}`}
+                aria-label={`${check.label}: ${check.met ? "ready" : "pending"} — ${check.detail}`}
+                className="inline-flex min-w-0 items-center gap-1.5 font-mono text-[10px] leading-4"
+              >
+                <span
+                  aria-hidden="true"
+                  className={classNames(
+                    "h-1.5 w-1.5 shrink-0 rounded-full",
+                    check.met
+                      ? "bg-acid"
+                      : "border border-paper/35 bg-transparent",
+                  )}
+                />
+                <span
+                  className={classNames(
+                    check.met ? "text-paper/80" : "text-paper/40",
+                  )}
+                >
+                  {check.label}
+                </span>
+                <span className="hidden text-paper/35 sm:inline">
+                  {check.detail}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
 
         <div className="p-5 sm:p-6" id="showcase-modal-description">
@@ -616,9 +735,11 @@ export function ShowcaseModal({
                     ) : (
                       <>
                         Cold run complete — photos were pre-flighted (EXIF
-                        stripped, resized, under 4 MB), the server pipeline was
-                        timed, and pre-flight savings were applied. Highlight
-                        the end-to-end latency and honest demo/live state.
+                        stripped and resized when re-encoded, metadata-free
+                        originals kept as-is, always under 4 MB), the server
+                        pipeline was timed, and pre-flight savings were applied.
+                        Highlight the end-to-end latency and honest demo/live
+                        state.
                       </>
                     )}
                   </p>

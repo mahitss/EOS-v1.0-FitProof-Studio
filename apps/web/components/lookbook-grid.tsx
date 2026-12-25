@@ -381,7 +381,13 @@ export function LookbookGrid({
           })}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-paper/12 bg-ink">
+        <div
+          role="region"
+          aria-label="Scrollable lookbook comparison matrix"
+          tabIndex={0}
+          data-matrix-scroll="true"
+          className="max-h-[70vh] overflow-auto overscroll-contain rounded-lg border border-paper/12 bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+        >
           <table
             data-lookbook-matrix="true"
             aria-label="Lookbook comparison matrix"
@@ -402,8 +408,11 @@ export function LookbookGrid({
               <col className="w-[12%]" />
             </colgroup>
             <thead>
-              <tr className="border-b border-paper/10 bg-paper/[0.03] text-[8px] uppercase tracking-[0.02em] text-paper/45 sm:text-[9px] sm:tracking-[0.08em]">
-                <th scope="col" className="px-1.5 py-2 font-medium sm:px-2.5">
+              <tr className="text-[8px] uppercase tracking-[0.02em] text-paper/45 sm:text-[9px] sm:tracking-[0.08em]">
+                <th
+                  scope="col"
+                  className="sticky top-0 z-10 bg-ink px-1.5 py-2 font-medium shadow-[inset_0_-1px_0_0_rgba(242,238,227,0.14)] sm:px-2.5"
+                >
                   Garment
                 </th>
                 {SORTABLE_COLUMNS.map((column) => {
@@ -415,7 +424,7 @@ export function LookbookGrid({
                       scope="col"
                       aria-sort={ariaSortFor(column.key)}
                       data-matrix-column={column.key}
-                      className="px-1 py-1.5 font-medium sm:px-2.5"
+                      className="sticky top-0 z-10 bg-ink px-1 py-1.5 font-medium shadow-[inset_0_-1px_0_0_rgba(242,238,227,0.14)] sm:px-2.5"
                     >
                       <button
                         type="button"
@@ -441,10 +450,16 @@ export function LookbookGrid({
                     </th>
                   );
                 })}
-                <th scope="col" className="px-1 py-2 font-medium sm:px-2.5">
+                <th
+                  scope="col"
+                  className="sticky top-0 z-10 bg-ink px-1 py-2 font-medium shadow-[inset_0_-1px_0_0_rgba(242,238,227,0.14)] sm:px-2.5"
+                >
                   Mode
                 </th>
-                <th scope="col" className="px-1 py-2 font-medium sm:px-2.5">
+                <th
+                  scope="col"
+                  className="sticky top-0 z-10 bg-ink px-1 py-2 font-medium shadow-[inset_0_-1px_0_0_rgba(242,238,227,0.14)] sm:px-2.5"
+                >
                   Action
                 </th>
               </tr>
@@ -462,7 +477,7 @@ export function LookbookGrid({
                     data-best-latency={bestLatency}
                     data-cache-hits={cacheHitCount}
                     data-saved-bytes={savedBytes}
-                    className="border-t border-paper/10 align-top"
+                    className="border-t border-paper/10 align-top transition-colors hover:bg-paper/[0.04] has-[button:focus-visible]:bg-acid/[0.08] has-[button:focus-visible]:shadow-[inset_2px_0_0_0_var(--color-acid)]"
                   >
                     <td
                       data-matrix-cell="garment"

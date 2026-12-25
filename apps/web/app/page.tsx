@@ -39,7 +39,7 @@ import {
   saveRunHistory,
   type RunHistoryEntry,
 } from "@/lib/history";
-import { optimizeImage } from "@/lib/preflight";
+import { MAX_UPLOAD_BYTES, optimizeImage } from "@/lib/preflight";
 import type { PreflightResult } from "@/lib/preflight";
 import type { RunFailure, RunState, RunStatus } from "@/lib/run";
 import type { ApiMode } from "@/lib/types";
@@ -104,6 +104,25 @@ function isEditableShortcutTarget(target: EventTarget | null): boolean {
   );
 }
 
+/**
+ * Factual pre-flight readiness check used by the demo readiness strip: the
+ * result must carry a non-empty API-accepted blob whose byte count fits under
+ * the upload limit and has usable output dimensions.
+ */
+function isPreflightResultReady(result: PreflightResult | null): boolean {
+  if (result === null) {
+    return false;
+  }
+  return (
+    (result.outputType === "image/jpeg" || result.outputType === "image/png") &&
+    result.optimizedBytes > 0 &&
+    result.optimizedBytes <= MAX_UPLOAD_BYTES &&
+    result.blob.size === result.optimizedBytes &&
+    result.width > 0 &&
+    result.height > 0
+  );
+}
+
 function failureFromError(error: unknown): RunFailure {
   if (error instanceof TryOnClientError) {
     const source: RunFailure["source"] =
@@ -150,6 +169,11 @@ export default function Home() {
   const [activeSampleId, setActiveSampleId] = useState<string | null>(null);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [backendMode, setBackendMode] = useState<ApiMode | null>(null);
+  // True only after /healthz succeeds; read by the Showcase readiness strip.
+  const [apiReachable, setApiReachable] = useState(false);
+  const handleBackendReachable = useCallback((reachable: boolean) => {
+    setApiReachable(reachable);
+  }, []);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -356,6 +380,9 @@ export default function Home() {
     garment !== null &&
     titleCheck.valid &&
     consent;
+  const inputsLoaded = person !== null && garment !== null;
+  const preflightReady =
+    isPreflightResultReady(person) && isPreflightResultReady(garment);
   const canGenerate = inputsReady && !busy;
   const benchmarkDisabledReasons: string[] = [];
   if (!API_CONFIGURED) {
@@ -1091,7 +1118,10 @@ export default function Home() {
             >
               ?
             </button>
-            <BackendStatus onModeChange={setBackendMode} />
+            <BackendStatus
+              onModeChange={setBackendMode}
+              onReachableChange={handleBackendReachable}
+            />
             <button
               type="button"
               onClick={() => setShowcaseOpen((open) => !open)}
@@ -1181,9 +1211,10 @@ export default function Home() {
             </div>
             <div className="lg:pb-1">
               <p className="max-w-md text-sm leading-6 text-paper/60 sm:text-base sm:leading-7">
-                FitProof optimizes both photos in your browser — EXIF stripped,
-                resized, under 4 MB — then streams the try-on pipeline live with
-                real credit, cache and latency telemetry.
+                FitProof pre-flights both photos in your browser — EXIF stripped
+                when re-encoded, metadata-free originals kept as-is, always
+                under 4 MB — then streams the try-on pipeline live with real
+                credit, cache and latency telemetry.
               </p>
             </div>
           </div>
@@ -1207,7 +1238,7 @@ export default function Home() {
               <PanelHeading
                 index="01 / Inputs"
                 title="Two photos, optimized first"
-                description="Start with a local sample pair or add your own photos. Everything is processed locally before upload — files are re-encoded through a canvas, which strips EXIF/GPS metadata and enforces the API's limits."
+                description="Start with a local sample pair or add your own photos. Everything is processed locally before upload — already small, metadata-free files are kept as-is; anything else is re-encoded through a canvas, which strips EXIF/GPS metadata and enforces the API's limits."
                 action={
                   <button
                     type="button"
@@ -1477,7 +1508,7 @@ export default function Home() {
               </button>
             ) : null}
             <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-              M019.1 · Lookbook matrix &amp; pre-flight inspector
+              M020.1 · Smart pre-flight &amp; demo readiness
             </p>
           </div>
         </div>
@@ -1495,6 +1526,11 @@ export default function Home() {
         onStartFreshDemo={() => {
           void handleStartFreshDemo();
         }}
+        apiReachable={apiReachable}
+        apiMode={backendMode}
+        inputsLoaded={inputsLoaded}
+        preflightReady={preflightReady}
+        consentConfirmed={consent}
       />
       <ShortcutsModal open={shortcutsOpen} onClose={closeShortcuts} />
       <CommandPalette
