@@ -44,9 +44,9 @@ function IdleState({ onLoadSample }: { onLoadSample?: (() => void) | (() => Prom
             <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-acid">
               Editorial showcase
             </p>
-            <h2 className="mt-1 font-display text-2xl leading-tight text-paper">
+            <h3 className="mt-1 font-display text-2xl leading-tight text-paper">
               How FitProof works
-            </h2>
+            </h3>
           </div>
           <p className="mt-3 text-sm leading-6 text-paper/70 max-w-md">
             Three pillars power every try-on: browser pre-flight, the Go API
