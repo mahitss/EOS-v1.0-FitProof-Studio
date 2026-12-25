@@ -12,6 +12,7 @@ import { ResultPanel, type ResultLookbookInfo } from "@/components/result-panel"
 import { RunHistory, type BenchmarkControl } from "@/components/run-history";
 import { ShortcutsModal } from "@/components/shortcuts-modal";
 import { ShowcaseModal } from "@/components/showcase-modal";
+import { CommandPalette } from "@/components/command-palette";
 import { ArchitectureFlow } from "@/components/architecture-flow";
 import { LookbookGrid } from "@/components/lookbook-grid";
 import { CacheLedger } from "@/components/cache-ledger";
@@ -26,7 +27,7 @@ import { UploadCard } from "@/components/upload-card";
 import { Badge, Panel, PanelHeading, type BadgeTone } from "@/components/ui";
 import { API_CONFIGURED } from "@/lib/api";
 import { classNames, isAbortError, safeHttpUrl } from "@/lib/format";
-import { formatLatencyMs } from "@/lib/session-metrics";
+import { deriveSessionMetrics, formatLatencyMs, formatSpeedupFactor } from "@/lib/session-metrics";
 import {
   readSnapshotFromLocation,
   type SnapshotSummary,
@@ -49,6 +50,15 @@ import {
 } from "@/lib/title";
 import { streamTryOn, TryOnClientError } from "@/lib/tryon-client";
 import { useObjectUrl } from "@/lib/use-object-url";
+import {
+  buildJudgeSummaryMarkdown,
+  buildTelemetryHtml,
+  buildTelemetryJson,
+  buildTelemetryMarkdown,
+  downloadTextFile,
+  telemetryFilename,
+} from "@/lib/telemetry-export";
+import { buildSnapshotHash } from "@/lib/snapshot";
 
 const BENCHMARK_PASSES = 3;
 
@@ -142,6 +152,8 @@ export default function Home() {
   const [backendMode, setBackendMode] = useState<ApiMode | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const closeCommandPalette = useCallback(() => setCommandPaletteOpen(false), []);
   const [showcaseOpen, setShowcaseOpen] = useState(false);
   const closeShowcase = useCallback(() => setShowcaseOpen(false), []);
   const [showcaseEntry, setShowcaseEntry] = useState<RunHistoryEntry | null>(
@@ -197,14 +209,10 @@ export default function Home() {
     // mount and whenever the hash changes (e.g. opening a shared snapshot
     // link). Malformed or oversized payloads are rejected silently by the
     // parser; no image bytes, URLs, or secrets are stored in the hash.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- URL fragment
-    // is an external store read on mount/hashchange; no cascading render.
     const handleHashChange = () => {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSnapshot(readSnapshotFromLocation());
     };
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSnapshot(readSnapshotFromLocation());
+    handleHashChange();
     window.addEventListener("hashchange", handleHashChange);
     return () => window.removeEventListener("hashchange", handleHashChange);
   }, []);
@@ -642,6 +650,34 @@ export default function Home() {
    * and manual 18+ consent (React state + defense-in-depth DOM check), just
    * like the 3-pass benchmark. Never spends live credits.
    */
+  async function handleLoadSample1(): Promise<void> {
+    if (!API_CONFIGURED) {
+      return;
+    }
+    const sample = SAMPLE_PAIRS[0];
+    if (!sample) {
+      return;
+    }
+    try {
+      const [personFile, garmentFile] = await Promise.all([
+        fetchSampleBlob(sample.personSrc, sample.personFileName),
+        fetchSampleBlob(sample.garmentSrc, sample.garmentFileName),
+      ]);
+      const [personResult, garmentResult] = await Promise.all([
+        optimizeImage(personFile),
+        optimizeImage(garmentFile),
+      ]);
+      handleSampleReady({
+        person: personResult,
+        garment: garmentResult,
+        presetId: sample.presetId,
+        sampleId: sample.id,
+      });
+    } catch {
+      // Silent failure; user can try again.
+    }
+  }
+
   async function runAllSamples(): Promise<void> {
     if (backendModeRef.current !== "demo") {
       return;
@@ -681,6 +717,82 @@ export default function Home() {
         // Continue to the next sample even if one fails.
       }
     }
+  }
+
+  async function handleCopySummary(): Promise<void> {
+    if (history.length === 0) {
+      return;
+    }
+    const markdown = buildJudgeSummaryMarkdown(history);
+    try {
+      if (
+        typeof navigator === "undefined" ||
+        navigator.clipboard === undefined ||
+        typeof navigator.clipboard.writeText !== "function"
+      ) {
+        throw new Error("Clipboard API unavailable");
+      }
+      await navigator.clipboard.writeText(markdown);
+    } catch {
+      // Clipboard unavailable; silently fail.
+    }
+  }
+
+  async function handleCopySnapshotLink(): Promise<void> {
+    if (history.length === 0) {
+      return;
+    }
+    const metrics = deriveSessionMetrics(history);
+    const summary: SnapshotSummary = {
+      version: "1",
+      mode: backendMode === "live" ? "live" : "demo",
+      runs: metrics.totalRuns,
+      coldRuns: metrics.coldRuns,
+      cacheHits: metrics.cacheHits,
+      p50TotalMs: metrics.p50TotalMs,
+      p95TotalMs: metrics.p95TotalMs,
+      speedupLabel: formatSpeedupFactor(metrics.cacheSpeedupFactor),
+      creditsSaved: metrics.creditsSaved,
+      preflightSavedBytes: metrics.preflightSavedBytes,
+      preflightSavedPct: metrics.preflightSavedPercent,
+      generatedAt: Date.now(),
+    };
+    const hash = buildSnapshotHash(summary);
+    if (hash === null) {
+      return;
+    }
+    const url = `${window.location.origin}${window.location.pathname}${hash}`;
+    try {
+      if (
+        typeof navigator === "undefined" ||
+        navigator.clipboard === undefined ||
+        typeof navigator.clipboard.writeText !== "function"
+      ) {
+        throw new Error("Clipboard API unavailable");
+      }
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // Clipboard unavailable; silently fail.
+    }
+  }
+
+  async function handleExport(format: "json" | "md" | "html"): Promise<void> {
+    if (history.length === 0) {
+      return;
+    }
+    const now = new Date();
+    if (format === "json") {
+      const filename = telemetryFilename("json", now);
+      downloadTextFile(filename, buildTelemetryJson(history, now), "application/json;charset=utf-8");
+      return;
+    }
+    if (format === "html") {
+      const filename = telemetryFilename("html", now);
+      downloadTextFile(filename, buildTelemetryHtml(history, now), "text/html;charset=utf-8");
+      return;
+    }
+    const filename = telemetryFilename("md", now);
+    downloadTextFile(filename, buildTelemetryMarkdown(history, now), "text/markdown;charset=utf-8");
   }
 
   function consentCheckboxChecked(): boolean {
@@ -873,6 +985,27 @@ export default function Home() {
     return () => window.removeEventListener("keydown", handleShortcutsKey);
   }, []);
 
+  useEffect(() => {
+    function handleCommandPaletteKey(event: KeyboardEvent): void {
+      if (event.defaultPrevented || event.isComposing || event.repeat) {
+        return;
+      }
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+        return;
+      }
+      if (event.key !== "k" && event.key !== "K") {
+        return;
+      }
+      if (isEditableShortcutTarget(event.target)) {
+        return;
+      }
+      event.preventDefault();
+      setCommandPaletteOpen((open) => !open);
+    }
+    window.addEventListener("keydown", handleCommandPaletteKey);
+    return () => window.removeEventListener("keydown", handleCommandPaletteKey);
+  }, []);
+
   function handleCancel(): void {
     abortRef.current?.abort();
   }
@@ -918,6 +1051,17 @@ export default function Home() {
               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-paper/20 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/60 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
             >
               Showcase
+            </button>
+            <button
+              type="button"
+              onClick={() => setCommandPaletteOpen((open) => !open)}
+              aria-label="Open command palette"
+              aria-haspopup="dialog"
+              aria-expanded={commandPaletteOpen}
+              title="Open command palette (Ctrl/Cmd + K)"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-paper/20 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/60 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+            >
+              K
             </button>
           </div>
         </div>
@@ -1209,6 +1353,7 @@ export default function Home() {
                 onRetry={() => void runTryOn()}
                 completedAt={resultCompletedAt}
                 lookbook={lookbookInfo}
+                onLoadSample={handleLoadSample1}
               />
             </Panel>
           </div>
@@ -1279,7 +1424,7 @@ export default function Home() {
               </button>
             ) : null}
             <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-              M017.1 · Contact sheet &amp; snapshot
+              M018.1 · Command palette &amp; audit
             </p>
           </div>
         </div>
@@ -1296,6 +1441,47 @@ export default function Home() {
         historicalEntry={showcaseEntry}
       />
       <ShortcutsModal open={shortcutsOpen} onClose={closeShortcuts} />
+      <CommandPalette
+        open={commandPaletteOpen}
+        onClose={closeCommandPalette}
+        backendMode={backendMode}
+        consent={consent}
+        consentCheckboxChecked={consentCheckboxChecked}
+        runs={history}
+        onRunSample={async (sampleId: string) => {
+          const sample = SAMPLE_PAIRS.find((pair) => pair.id === sampleId);
+          if (!sample) {
+            return;
+          }
+          try {
+            const [personFile, garmentFile] = await Promise.all([
+              fetchSampleBlob(sample.personSrc, sample.personFileName),
+              fetchSampleBlob(sample.garmentSrc, sample.garmentFileName),
+            ]);
+            const [personResult, garmentResult] = await Promise.all([
+              optimizeImage(personFile),
+              optimizeImage(garmentFile),
+            ]);
+            handleSampleReady({
+              person: personResult,
+              garment: garmentResult,
+              presetId: sample.presetId,
+              sampleId: sample.id,
+            });
+          } catch {
+            // Silent failure; user can try again.
+          }
+        }}
+        onRunAllSamples={runAllSamples}
+        onRunBenchmark={runBenchmark}
+        onCopySummary={handleCopySummary}
+        onCopySnapshotLink={handleCopySnapshotLink}
+        onExportHtml={() => handleExport("html")}
+        onExportJson={() => handleExport("json")}
+        onExportMarkdown={() => handleExport("md")}
+        onOpenShowcase={() => setShowcaseOpen(true)}
+        onResetStudio={handleResetStudio}
+      />
     </div>
   );
 }

@@ -101,6 +101,10 @@ export function LatencyWaterfall({
     done: "Done",
   };
 
+  const reducedMotion =
+    typeof matchMedia !== "undefined" &&
+    matchMedia("(prefers-reduced-motion: reduce)").matches;
+
   const startReplay = useCallback(() => {
     if (totalIsZero || replaying) {
       return;
@@ -108,6 +112,11 @@ export function LatencyWaterfall({
     setReplaying(true);
     setReplayProgress(0);
     setActiveStage("pre-flight");
+    if (reducedMotion) {
+      setActiveStage("done");
+      setReplaying(false);
+      return;
+    }
     const startTime = performance.now();
     const loop = (now: number) => {
       const elapsed = now - startTime;
@@ -122,7 +131,7 @@ export function LatencyWaterfall({
       }
     };
     replayRef.current = requestAnimationFrame(loop);
-  }, [replaying, totalIsZero, preflightFraction, uploadFraction]);
+  }, [replaying, totalIsZero, preflightFraction, uploadFraction, reducedMotion]);
 
   useEffect(() => {
     return () => {
