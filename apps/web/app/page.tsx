@@ -22,6 +22,7 @@ import {
   type SampleReadyPayload,
 } from "@/components/sample-gallery";
 import { StatsStrip } from "@/components/stats-strip";
+import { StudioErrorBoundary } from "@/components/studio-error-boundary";
 import { TitleBuilder } from "@/components/title-builder";
 import { UploadCard } from "@/components/upload-card";
 import { Badge, Panel, PanelHeading, type BadgeTone } from "@/components/ui";
@@ -216,18 +217,19 @@ export default function Home() {
   const personPreviewUrl = useObjectUrl(person?.blob ?? null);
 
   useEffect(() => {
-    // Run history lives in localStorage; load it after mount so SSR and the
-    // first client render agree.
+    // Run history lives in safe storage (localStorage with an in-memory
+    // fallback for private/blocked/full storage); load it after mount so SSR
+    // and the first client render agree.
     const loaded = loadRunHistory();
     historyRef.current = loaded;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is an external store that can only be read on the client after mount
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- safe storage is an external store that can only be read on the client after mount
     setHistory(loaded);
   }, []);
 
   useEffect(() => {
-    // Walkthrough dismissal is persisted in localStorage; read it after mount
-    // so SSR and the first client render agree.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is an external store that can only be read on the client after mount
+    // Walkthrough dismissal is persisted through safe storage; read it after
+    // mount so SSR and the first client render agree.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- safe storage is an external store that can only be read on the client after mount
     setWalkthroughDismissed(loadWalkthroughDismissed());
   }, []);
 
@@ -1250,42 +1252,48 @@ export default function Home() {
                   </button>
                 }
               />
-              <SampleGallery
-                key={`sample-gallery-${studioResetToken}`}
-                onSampleReady={handleSampleReady}
-                disabled={busy}
-                initialSampleId={deepLinkSampleId}
-                activeSampleId={activeSampleId}
-                activePresetId={activePresetId}
-              />
-              <div className="grid gap-4 p-5 sm:p-6">
-                <UploadCard
-                  key={`person-upload-${studioResetToken}`}
-                  fieldId="person-image"
-                  index="1A"
-                  label="Person photo"
-                  hint="A clear, front-facing photo of the adult who consented."
-                  value={person}
-                  onChange={handlePersonChange}
+              <StudioErrorBoundary
+                section="Inputs & browser pre-flight"
+                onResetStudio={handleResetStudio}
+                resetKeys={[studioResetToken]}
+              >
+                <SampleGallery
+                  key={`sample-gallery-${studioResetToken}`}
+                  onSampleReady={handleSampleReady}
                   disabled={busy}
+                  initialSampleId={deepLinkSampleId}
+                  activeSampleId={activeSampleId}
+                  activePresetId={activePresetId}
                 />
-                <UploadCard
-                  key={`garment-upload-${studioResetToken}`}
-                  fieldId="garment-image"
-                  index="1B"
-                  label="Garment photo"
-                  hint="A flat-lay, hanger or on-model shot of the piece to try on."
-                  value={garment}
-                  onChange={handleGarmentChange}
-                  disabled={busy}
-                />
-                <PrivacyProof
-                  personOptimized={person !== null}
-                  garmentOptimized={garment !== null}
-                  person={person}
-                  garment={garment}
-                />
-              </div>
+                <div className="grid gap-4 p-5 sm:p-6">
+                  <UploadCard
+                    key={`person-upload-${studioResetToken}`}
+                    fieldId="person-image"
+                    index="1A"
+                    label="Person photo"
+                    hint="A clear, front-facing photo of the adult who consented."
+                    value={person}
+                    onChange={handlePersonChange}
+                    disabled={busy}
+                  />
+                  <UploadCard
+                    key={`garment-upload-${studioResetToken}`}
+                    fieldId="garment-image"
+                    index="1B"
+                    label="Garment photo"
+                    hint="A flat-lay, hanger or on-model shot of the piece to try on."
+                    value={garment}
+                    onChange={handleGarmentChange}
+                    disabled={busy}
+                  />
+                  <PrivacyProof
+                    personOptimized={person !== null}
+                    garmentOptimized={garment !== null}
+                    person={person}
+                    garment={garment}
+                  />
+                </div>
+              </StudioErrorBoundary>
             </Panel>
 
             <Panel>
@@ -1294,131 +1302,143 @@ export default function Home() {
                 title="Name the garment"
                 description="Start from a preset or build with guided fields. The live quality score is advisory only; 3–120 plain-text characters still governs submission."
               />
-              <TitleBuilder
-                key={
-                  titlePresetSeed === null
-                    ? `title-builder-${studioResetToken}`
-                    : `${titlePresetSeed.id}-${titlePresetSeed.token}-${studioResetToken}`
-                }
-                title={title}
-                onChange={setTitle}
-                disabled={busy}
-                initialPresetId={titlePresetSeed?.id ?? null}
-                onPresetChange={handlePresetChange}
-              />
+              <StudioErrorBoundary
+                section="Garment title builder"
+                onResetStudio={handleResetStudio}
+                resetKeys={[studioResetToken]}
+              >
+                <TitleBuilder
+                  key={
+                    titlePresetSeed === null
+                      ? `title-builder-${studioResetToken}`
+                      : `${titlePresetSeed.id}-${titlePresetSeed.token}-${studioResetToken}`
+                  }
+                  title={title}
+                  onChange={setTitle}
+                  disabled={busy}
+                  initialPresetId={titlePresetSeed?.id ?? null}
+                  onPresetChange={handlePresetChange}
+                />
+              </StudioErrorBoundary>
             </Panel>
 
             <Panel>
               <PanelHeading index="03 / Consent & run" title="Confirm, then generate" />
-              <div className="space-y-4 p-5 sm:p-6">
-                <label
-                  className={classNames(
-                    "flex cursor-pointer items-start gap-3 rounded-md border p-4 transition-colors",
-                    consent
-                      ? "border-acid/45 bg-acid/[0.05]"
-                      : "border-paper/12 bg-ink hover:border-paper/25",
-                    busy && "cursor-not-allowed opacity-60",
-                  )}
-                >
-                  <span className="relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center">
-                    <input
-                      type="checkbox"
-                      data-consent="true"
-                      checked={consent}
-                      onChange={(event) => setConsent(event.target.checked)}
-                      disabled={busy}
-                      className="peer h-5 w-5 appearance-none rounded-sm border border-paper/30 bg-transparent transition-colors checked:border-acid checked:bg-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed"
-                    />
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="3"
-                      className="pointer-events-none absolute h-3 w-3 text-ink opacity-0 peer-checked:opacity-100"
-                    >
-                      <path
-                        d="M5 12.5l4.5 4.5L19 7.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </span>
-                  <span>
-                    <span className="block text-sm font-medium leading-5 text-paper">
-                      I confirm the person in this photo is 18 or older and has
-                      consented to this AI try-on preview.
-                    </span>
-                    <span className="mt-1 block text-xs leading-5 text-paper/45">
-                      Required before generation. Consent is cleared if you
-                      replace or remove the person photo.
-                    </span>
-                  </span>
-                </label>
-
-                {!API_CONFIGURED ? (
-                  <p
-                    role="alert"
-                    className="rounded-md border border-coral/35 bg-coral/[0.06] px-3 py-2.5 text-xs leading-5 text-coral"
-                  >
-                    NEXT_PUBLIC_API_URL is not set for this build. Set it in{" "}
-                    <code className="font-mono">apps/web/.env.local</code> and
-                    rebuild or restart the dev server.
-                  </p>
-                ) : null}
-
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => void runTryOn()}
-                    disabled={!canGenerate}
+              <StudioErrorBoundary
+                section="Consent & run controls"
+                onResetStudio={handleResetStudio}
+                resetKeys={[studioResetToken]}
+              >
+                <div className="space-y-4 p-5 sm:p-6">
+                  <label
                     className={classNames(
-                      "inline-flex h-12 items-center justify-center gap-2 rounded-sm px-6 font-mono text-xs font-semibold uppercase tracking-[0.2em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid disabled:cursor-not-allowed",
-                      streaming
-                        ? "cursor-wait bg-paper/10 text-paper/80"
-                        : "bg-acid text-ink hover:bg-paper disabled:bg-paper/10 disabled:text-paper/30",
+                      "flex cursor-pointer items-start gap-3 rounded-md border p-4 transition-colors",
+                      consent
+                        ? "border-acid/45 bg-acid/[0.05]"
+                        : "border-paper/12 bg-ink hover:border-paper/25",
+                      busy && "cursor-not-allowed opacity-60",
                     )}
                   >
-                    {streaming ? (
-                      <>
-                        <span
-                          aria-hidden="true"
-                          className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-paper/25 border-t-acid"
+                    <span className="relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center">
+                      <input
+                        type="checkbox"
+                        data-consent="true"
+                        checked={consent}
+                        onChange={(event) => setConsent(event.target.checked)}
+                        disabled={busy}
+                        className="peer h-5 w-5 appearance-none rounded-sm border border-paper/30 bg-transparent transition-colors checked:border-acid checked:bg-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed"
+                      />
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="3"
+                        className="pointer-events-none absolute h-3 w-3 text-ink opacity-0 peer-checked:opacity-100"
+                      >
+                        <path
+                          d="M5 12.5l4.5 4.5L19 7.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
                         />
-                        Generating…
-                      </>
-                    ) : (
-                      <>
-                        Generate try-on <span aria-hidden="true">→</span>
-                      </>
-                    )}
-                  </button>
-                  {streaming ? (
+                      </svg>
+                    </span>
+                    <span>
+                      <span className="block text-sm font-medium leading-5 text-paper">
+                        I confirm the person in this photo is 18 or older and has
+                        consented to this AI try-on preview.
+                      </span>
+                      <span className="mt-1 block text-xs leading-5 text-paper/45">
+                        Required before generation. Consent is cleared if you
+                        replace or remove the person photo.
+                      </span>
+                    </span>
+                  </label>
+
+                  {!API_CONFIGURED ? (
+                    <p
+                      role="alert"
+                      className="rounded-md border border-coral/35 bg-coral/[0.06] px-3 py-2.5 text-xs leading-5 text-coral"
+                    >
+                      NEXT_PUBLIC_API_URL is not set for this build. Set it in{" "}
+                      <code className="font-mono">apps/web/.env.local</code> and
+                      rebuild or restart the dev server.
+                    </p>
+                  ) : null}
+
+                  <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
-                      onClick={handleCancel}
-                      className="inline-flex h-12 items-center rounded-sm border border-coral/45 px-5 font-mono text-xs uppercase tracking-[0.18em] text-coral transition-colors hover:bg-coral/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral"
+                      onClick={() => void runTryOn()}
+                      disabled={!canGenerate}
+                      className={classNames(
+                        "inline-flex h-12 items-center justify-center gap-2 rounded-sm px-6 font-mono text-xs font-semibold uppercase tracking-[0.2em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid disabled:cursor-not-allowed",
+                        streaming
+                          ? "cursor-wait bg-paper/10 text-paper/80"
+                          : "bg-acid text-ink hover:bg-paper disabled:bg-paper/10 disabled:text-paper/30",
+                      )}
                     >
-                      Cancel run
+                      {streaming ? (
+                        <>
+                          <span
+                            aria-hidden="true"
+                            className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-paper/25 border-t-acid"
+                          />
+                          Generating…
+                        </>
+                      ) : (
+                        <>
+                          Generate try-on <span aria-hidden="true">→</span>
+                        </>
+                      )}
                     </button>
-                  ) : null}
-                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-paper/35">
-                    Shortcut: Ctrl+Enter / ⌘+Enter · ? Help
-                  </span>
-                </div>
+                    {streaming ? (
+                      <button
+                        type="button"
+                        onClick={handleCancel}
+                        className="inline-flex h-12 items-center rounded-sm border border-coral/45 px-5 font-mono text-xs uppercase tracking-[0.18em] text-coral transition-colors hover:bg-coral/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral"
+                      >
+                        Cancel run
+                      </button>
+                    ) : null}
+                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-paper/35">
+                      Shortcut: Ctrl+Enter / ⌘+Enter · ? Help
+                    </span>
+                  </div>
 
-                {!busy && missing.length > 0 ? (
-                  <p className="text-xs leading-5 text-paper/45">
-                    To generate: {missing.join(" · ")}.
-                  </p>
-                ) : null}
-                {run.status === "complete" && !benchmark.running ? (
-                  <p className="text-xs leading-5 text-paper/45">
-                    Last run finished. Click Generate again on unchanged inputs
-                    to exercise the SHA-256 cache (0 credits on a hit).
-                  </p>
-                ) : null}
-              </div>
+                  {!busy && missing.length > 0 ? (
+                    <p className="text-xs leading-5 text-paper/45">
+                      To generate: {missing.join(" · ")}.
+                    </p>
+                  ) : null}
+                  {run.status === "complete" && !benchmark.running ? (
+                    <p className="text-xs leading-5 text-paper/45">
+                      Last run finished. Click Generate again on unchanged inputs
+                      to exercise the SHA-256 cache (0 credits on a hit).
+                    </p>
+                  ) : null}
+                </div>
+              </StudioErrorBoundary>
             </Panel>
           </div>
 
@@ -1430,15 +1450,21 @@ export default function Home() {
                 description="Stage-by-stage SSE events, latency breakdown and the result or honest demo state."
                 action={<RunStatusPill status={run.status} />}
               />
-              <ResultPanel
-                run={run}
-                personPreviewUrl={person !== null ? personPreviewUrl : null}
-                canRetry={canGenerate}
-                onRetry={() => void runTryOn()}
-                completedAt={resultCompletedAt}
-                lookbook={lookbookInfo}
-                onLoadSample={handleLoadSample1}
-              />
+              <StudioErrorBoundary
+                section="Result panel & Canvas export"
+                onResetStudio={handleResetStudio}
+                resetKeys={[studioResetToken]}
+              >
+                <ResultPanel
+                  run={run}
+                  personPreviewUrl={person !== null ? personPreviewUrl : null}
+                  canRetry={canGenerate}
+                  onRetry={() => void runTryOn()}
+                  completedAt={resultCompletedAt}
+                  lookbook={lookbookInfo}
+                  onLoadSample={handleLoadSample1}
+                />
+              </StudioErrorBoundary>
             </Panel>
           </div>
         </div>
@@ -1450,12 +1476,18 @@ export default function Home() {
               title="Run history & A/B compare"
               description="Completed runs from this browser session, stored as metadata only (never photos or image bytes). Select any two runs to compare, or export an honest JSON, Markdown or printable HTML benchmark report."
             />
-            <RunHistory
-              runs={history}
-              onClear={handleClearHistory}
-              benchmark={benchmarkControl}
-              onRunBenchmark={() => void runBenchmark()}
-            />
+            <StudioErrorBoundary
+              section="Run history & audit exports"
+              onResetStudio={handleResetStudio}
+              resetKeys={[studioResetToken]}
+            >
+              <RunHistory
+                runs={history}
+                onClear={handleClearHistory}
+                benchmark={benchmarkControl}
+                onRunBenchmark={() => void runBenchmark()}
+              />
+            </StudioErrorBoundary>
           </Panel>
         </section>
 
@@ -1466,14 +1498,20 @@ export default function Home() {
               title="Multi-outfit lookbook grid"
               description="Completed runs grouped by garment title, with quality score, best latency, cache hits and pre-flight savings. Switch between the grid and a sortable comparison matrix, and open any outfit in Showcase Mode."
             />
-            <LookbookGrid
-              runs={history}
-              backendMode={backendMode}
-              consent={consent}
-              consentCheckboxChecked={consentCheckboxChecked}
-              onRunAllSamples={runAllSamples}
-              onOpenShowcase={handleOpenShowcase}
-            />
+            <StudioErrorBoundary
+              section="Lookbook grid & comparison matrix"
+              onResetStudio={handleResetStudio}
+              resetKeys={[studioResetToken]}
+            >
+              <LookbookGrid
+                runs={history}
+                backendMode={backendMode}
+                consent={consent}
+                consentCheckboxChecked={consentCheckboxChecked}
+                onRunAllSamples={runAllSamples}
+                onOpenShowcase={handleOpenShowcase}
+              />
+            </StudioErrorBoundary>
           </Panel>
         </section>
 
@@ -1484,7 +1522,13 @@ export default function Home() {
               title="Session cache ledger"
               description="Cache hits and estimated savings grouped by garment, derived strictly from recorded session history."
             />
-            <CacheLedger runs={history} />
+            <StudioErrorBoundary
+              section="Session cache ledger"
+              onResetStudio={handleResetStudio}
+              resetKeys={[studioResetToken]}
+            >
+              <CacheLedger runs={history} />
+            </StudioErrorBoundary>
           </Panel>
         </section>
       </main>
@@ -1508,75 +1552,96 @@ export default function Home() {
               </button>
             ) : null}
             <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-              M020.1 · Smart pre-flight &amp; demo readiness
+              M021.1 · Error boundary, safe storage &amp; social meta
             </p>
           </div>
         </div>
       </footer>
-      <ShowcaseModal
-        open={showcaseOpen}
-        onClose={closeShowcase}
-        result={run.status === "complete" ? run.result : null}
-        personPreviewUrl={person !== null ? personPreviewUrl : null}
-        garmentTitle={title}
-        completedAt={resultCompletedAt}
-        lookbook={lookbookInfo}
-        history={history}
-        historicalEntry={showcaseEntry}
-        onStartFreshDemo={() => {
-          void handleStartFreshDemo();
-        }}
-        apiReachable={apiReachable}
-        apiMode={backendMode}
-        inputsLoaded={inputsLoaded}
-        preflightReady={preflightReady}
-        consentConfirmed={consent}
-      />
-      <ShortcutsModal open={shortcutsOpen} onClose={closeShortcuts} />
-      <CommandPalette
-        open={commandPaletteOpen}
-        onClose={closeCommandPalette}
-        backendMode={backendMode}
-        consent={consent}
-        consentCheckboxChecked={consentCheckboxChecked}
-        runs={history}
-        onRunSample={async (sampleId: string) => {
-          const sample = SAMPLE_PAIRS.find((pair) => pair.id === sampleId);
-          if (!sample) {
-            return;
-          }
-          try {
-            const [personFile, garmentFile] = await Promise.all([
-              fetchSampleBlob(sample.personSrc, sample.personFileName),
-              fetchSampleBlob(sample.garmentSrc, sample.garmentFileName),
-            ]);
-            const [personResult, garmentResult] = await Promise.all([
-              optimizeImage(personFile),
-              optimizeImage(garmentFile),
-            ]);
-            handleSampleReady({
-              person: personResult,
-              garment: garmentResult,
-              presetId: sample.presetId,
-              sampleId: sample.id,
-            });
-          } catch {
-            // Silent failure; user can try again.
-          }
-        }}
-        onRunAllSamples={runAllSamples}
-        onStartFreshDemo={() => {
-          void handleStartFreshDemo();
-        }}
-        onRunBenchmark={runBenchmark}
-        onCopySummary={handleCopySummary}
-        onCopySnapshotLink={handleCopySnapshotLink}
-        onExportHtml={() => handleExport("html")}
-        onExportJson={() => handleExport("json")}
-        onExportMarkdown={() => handleExport("md")}
-        onOpenShowcase={() => setShowcaseOpen(true)}
+      <StudioErrorBoundary
+        section="Showcase mode"
         onResetStudio={handleResetStudio}
-      />
+        resetKeys={[studioResetToken, showcaseOpen]}
+        className="fixed inset-x-4 bottom-4 z-[70] mx-auto max-w-2xl"
+      >
+        <ShowcaseModal
+          open={showcaseOpen}
+          onClose={closeShowcase}
+          result={run.status === "complete" ? run.result : null}
+          personPreviewUrl={person !== null ? personPreviewUrl : null}
+          garmentTitle={title}
+          completedAt={resultCompletedAt}
+          lookbook={lookbookInfo}
+          history={history}
+          historicalEntry={showcaseEntry}
+          onStartFreshDemo={() => {
+            void handleStartFreshDemo();
+          }}
+          apiReachable={apiReachable}
+          apiMode={backendMode}
+          inputsLoaded={inputsLoaded}
+          preflightReady={preflightReady}
+          consentConfirmed={consent}
+        />
+      </StudioErrorBoundary>
+      <StudioErrorBoundary
+        section="Keyboard shortcuts"
+        onResetStudio={handleResetStudio}
+        resetKeys={[studioResetToken, shortcutsOpen]}
+        className="fixed inset-x-4 bottom-4 z-[70] mx-auto max-w-2xl"
+      >
+        <ShortcutsModal open={shortcutsOpen} onClose={closeShortcuts} />
+      </StudioErrorBoundary>
+      <StudioErrorBoundary
+        section="Command palette"
+        onResetStudio={handleResetStudio}
+        resetKeys={[studioResetToken, commandPaletteOpen]}
+        className="fixed inset-x-4 bottom-4 z-[70] mx-auto max-w-2xl"
+      >
+        <CommandPalette
+          open={commandPaletteOpen}
+          onClose={closeCommandPalette}
+          backendMode={backendMode}
+          consent={consent}
+          consentCheckboxChecked={consentCheckboxChecked}
+          runs={history}
+          onRunSample={async (sampleId: string) => {
+            const sample = SAMPLE_PAIRS.find((pair) => pair.id === sampleId);
+            if (!sample) {
+              return;
+            }
+            try {
+              const [personFile, garmentFile] = await Promise.all([
+                fetchSampleBlob(sample.personSrc, sample.personFileName),
+                fetchSampleBlob(sample.garmentSrc, sample.garmentFileName),
+              ]);
+              const [personResult, garmentResult] = await Promise.all([
+                optimizeImage(personFile),
+                optimizeImage(garmentFile),
+              ]);
+              handleSampleReady({
+                person: personResult,
+                garment: garmentResult,
+                presetId: sample.presetId,
+                sampleId: sample.id,
+              });
+            } catch {
+              // Silent failure; user can try again.
+            }
+          }}
+          onRunAllSamples={runAllSamples}
+          onStartFreshDemo={() => {
+            void handleStartFreshDemo();
+          }}
+          onRunBenchmark={runBenchmark}
+          onCopySummary={handleCopySummary}
+          onCopySnapshotLink={handleCopySnapshotLink}
+          onExportHtml={() => handleExport("html")}
+          onExportJson={() => handleExport("json")}
+          onExportMarkdown={() => handleExport("md")}
+          onOpenShowcase={() => setShowcaseOpen(true)}
+          onResetStudio={handleResetStudio}
+        />
+      </StudioErrorBoundary>
     </div>
   );
 }
