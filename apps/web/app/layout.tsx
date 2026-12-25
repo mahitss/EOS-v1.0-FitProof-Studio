@@ -1,17 +1,22 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import {
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TITLE,
+  siteUrl,
+} from "@/lib/site";
 import "./globals.css";
 
-const SITE_NAME = "FitProof Studio";
-const SITE_TITLE =
-  "FitProof Studio — AI try-on preview with browser pre-flight";
-const SITE_DESCRIPTION =
-  "FitProof Studio pre-flights photos in your browser (EXIF/GPS stripped before upload, metadata-free originals kept as-is), streams try-on through a SHA-256 cached Go SSE gateway, and exports lookbook PNG cards plus JSON, Markdown and HTML audit reports.";
-
 export const metadata: Metadata = {
+  metadataBase: siteUrl(),
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
+  manifest: "/manifest.webmanifest",
+  alternates: {
+    canonical: "/",
+  },
   keywords: [
     "FitProof Studio",
     "AI try-on preview",
@@ -24,13 +29,14 @@ export const metadata: Metadata = {
   ],
   openGraph: {
     type: "website",
+    url: "/",
     siteName: SITE_NAME,
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     locale: "en_US",
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
   },
