@@ -77,9 +77,9 @@ export function ArchitectureFlow() {
       data-architecture-flow="true"
       className="rounded-lg border border-paper/12 bg-ink p-4 sm:p-6"
     >
-      <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-paper/40 mb-3">
+      <h2 className="font-mono text-[10px] uppercase tracking-[0.22em] text-paper/40 mb-3">
         Architecture flow &mdash; click a stage or use the arrow keys
-      </p>
+      </h2>
 
       <div
         role="group"

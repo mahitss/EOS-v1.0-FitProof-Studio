@@ -190,7 +190,7 @@ export function BackendStatus({
           }
         : state.kind === "waking"
           ? {
-              label: "Waking API (free tier can take ~30–50 s)…",
+              label: "Waking API…",
               className: "border-amber-400/40 bg-amber-400/10 text-amber-300",
               dotClassName: "animate-pulse bg-amber-300",
             }
@@ -217,6 +217,22 @@ export function BackendStatus({
             className={`h-1.5 w-1.5 shrink-0 rounded-full ${badge.dotClassName}`}
           />
           {badge.label}
+          {state.kind === "waking" ? (
+            <>
+              {" "}
+              {/*
+               * The elapsed counter updates every second; keep it outside the
+               * polite announcement so screen readers hear "Waking API…" once
+               * instead of a new announcement every tick.
+               */}
+              <span
+                aria-live="off"
+                className="inline-block min-w-[2.25rem] text-right tabular-nums"
+              >
+                {state.elapsedSeconds}s
+              </span>
+            </>
+          ) : null}
         </span>
       </div>
       {state.kind === "unreachable" ? (
@@ -251,11 +267,24 @@ export function BackendStatus({
           ) : null}
         </div>
       ) : state.kind === "waking" ? (
-        <p className="max-w-xs text-xs leading-5 text-amber-300/80 sm:text-right">
-          Waiting for the first response from {API_BASE_URL} —{" "}
-          {state.elapsedSeconds}s elapsed. Free hosting can sleep after
-          inactivity; this tab keeps waiting.
-        </p>
+        <div className="flex max-w-xs flex-col items-start gap-2 sm:items-end">
+          <p className="text-xs leading-5 text-amber-300/80 sm:text-right">
+            Waiting for the first response from {API_BASE_URL}. Free hosting can
+            sleep after inactivity; this tab keeps waiting.
+          </p>
+          {API_BASE_URL ? (
+            <button
+              type="button"
+              onClick={handleRetry}
+              aria-label="Retry API health check"
+              title={`Retry GET ${apiUrl("/healthz")} now`}
+              data-retry-health-check="true"
+              className="inline-flex h-7 items-center rounded-sm border border-amber-400/40 bg-amber-400/10 px-2.5 font-mono text-[10px] uppercase tracking-[0.16em] text-amber-200 transition-colors hover:bg-amber-400/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+            >
+              Retry now
+            </button>
+          ) : null}
+        </div>
       ) : (
         <p className="hidden font-mono text-[10px] tracking-[0.08em] text-paper/30 sm:block">
           GET /healthz

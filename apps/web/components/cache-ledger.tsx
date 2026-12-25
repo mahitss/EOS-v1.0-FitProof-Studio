@@ -104,7 +104,7 @@ export function CacheLedger({ runs }: CacheLedgerProps) {
           onClick={() => setExpanded((previous) => !previous)}
           aria-expanded={expanded}
           aria-controls="cache-ledger"
-          className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/60 transition-colors hover:text-acid"
+          className="inline-flex items-center gap-1.5 rounded-sm font-mono text-[10px] uppercase tracking-[0.16em] text-paper/60 transition-colors hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
         >
           <span aria-hidden="true">{expanded ? "▾" : "▸"}</span>
           Session cache ledger

@@ -55,6 +55,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full bg-ink font-sans text-paper antialiased">
+        <a
+          href="#studio-main"
+          data-skip-to-studio="true"
+          className="fixed left-4 top-4 z-[100] -translate-y-24 rounded-sm bg-acid px-4 py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.18em] text-ink opacity-0 focus:translate-y-0 focus:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper"
+        >
+          Skip to Studio
+        </a>
         {children}
       </body>
     </html>

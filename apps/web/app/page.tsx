@@ -1091,7 +1091,7 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-full bg-ink text-paper">
+    <div id="top" className="min-h-full bg-ink text-paper">
       <header className="border-b border-paper/10">
         <div className="mx-auto flex max-w-7xl flex-wrap items-start justify-between gap-4 px-5 py-4 sm:items-center sm:px-8">
           <a
@@ -1188,7 +1188,11 @@ export default function Home() {
         </div>
       ) : null}
 
-      <main id="top">
+      <main
+        id="studio-main"
+        tabIndex={-1}
+        className="focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-acid"
+      >
         {!walkthroughDismissed ? (
           <div className="mx-auto max-w-7xl px-5 pt-6 sm:px-8">
             <JudgeWalkthrough
@@ -1229,6 +1233,69 @@ export default function Home() {
             />
           </div>
         </section>
+
+        {run.status !== "complete" ? (
+          <div className="mx-auto max-w-7xl px-5 pb-6 sm:px-8">
+            <div
+              data-quick-start="true"
+              role="region"
+              aria-label="Quick start"
+              className="flex flex-wrap items-center gap-2 rounded-lg border border-paper/10 bg-paper/[0.025] px-3 py-2 sm:flex-nowrap sm:gap-2.5"
+            >
+              <span className="hidden font-mono text-[9px] uppercase tracking-[0.2em] text-paper/40 sm:inline">
+                Quick start
+              </span>
+              <button
+                type="button"
+                data-quick-start-action="sample-1"
+                onClick={() => void handleLoadSample1()}
+                disabled={busy || !API_CONFIGURED}
+                title="Load Sample #1 through browser pre-flight. 18+ consent stays unchecked."
+                className="inline-flex h-8 items-center rounded-sm border border-acid/45 bg-acid/[0.06] px-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-acid transition-colors hover:bg-acid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Load Sample #1
+              </button>
+              <button
+                type="button"
+                data-quick-start-action="showcase"
+                onClick={() => setShowcaseOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={showcaseOpen}
+                aria-keyshortcuts="S"
+                aria-label="Open Showcase (S)"
+                title="Open the editorial showcase presentation (S)"
+                className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-paper/15 bg-ink px-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-paper/70 transition-colors hover:border-acid/50 hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+              >
+                Open Showcase{" "}
+                <kbd
+                  aria-hidden="true"
+                  className="rounded-sm border border-paper/15 px-1.5 py-0.5 font-mono text-[9px] normal-case tracking-[0.06em] text-paper/45"
+                >
+                  S
+                </kbd>
+              </button>
+              <button
+                type="button"
+                data-quick-start-action="command-palette"
+                onClick={() => setCommandPaletteOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={commandPaletteOpen}
+                aria-keyshortcuts="Control+K Meta+K"
+                aria-label="Command Palette (Ctrl/Cmd+K)"
+                title="Open the command palette (Ctrl/Cmd+K)"
+                className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-paper/15 bg-ink px-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-paper/70 transition-colors hover:border-acid/50 hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+              >
+                Command Palette{" "}
+                <kbd
+                  aria-hidden="true"
+                  className="rounded-sm border border-paper/15 px-1.5 py-0.5 font-mono text-[9px] normal-case tracking-[0.06em] text-paper/45"
+                >
+                  Ctrl/Cmd+K
+                </kbd>
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         <div className="mx-auto max-w-7xl px-5 pb-10 sm:px-8">
           <ArchitectureFlow />
@@ -1552,7 +1619,7 @@ export default function Home() {
               </button>
             ) : null}
             <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-              M021.1 · Error boundary, safe storage &amp; social meta
+              M023.1 · Cold-start timer, quick-start strip &amp; landmarks
             </p>
           </div>
         </div>
