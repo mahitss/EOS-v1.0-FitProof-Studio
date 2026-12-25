@@ -186,6 +186,9 @@ export default function Home() {
   const backendModeRef = useRef<ApiMode | null>(null);
   const consentRef = useRef(false);
   const benchmarkRunningRef = useRef(false);
+  // Bumped on every studio reset so multi-pass benchmark / run-all loops
+  // started before the reset stop instead of continuing on stale inputs.
+  const resetEpochRef = useRef(0);
   const personPreviewUrl = useObjectUrl(person?.blob ?? null);
 
   useEffect(() => {
@@ -278,8 +281,10 @@ export default function Home() {
   }
 
   function handleResetStudio(): void {
-    // Cancel any in-flight run or benchmark pass first, then clear every piece
-    // of studio state. Run history is intentionally kept until Clear history.
+    // Cancel any in-flight run or multi-pass loop first, then clear every
+    // piece of studio state. Run history is intentionally kept until Clear
+    // history.
+    resetEpochRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
     runIdRef.current += 1;
@@ -646,9 +651,8 @@ export default function Home() {
   }
 
   /**
-   * Runs every sample pair sequentially in demo mode. Guarded on demo mode
-   * and manual 18+ consent (React state + defense-in-depth DOM check), just
-   * like the 3-pass benchmark. Never spends live credits.
+   * Loads Sample 1 (Camel Oversized Coat pair) through the normal sample
+   * handler. Replacing the person photo always clears 18+ consent.
    */
   async function handleLoadSample1(): Promise<void> {
     if (!API_CONFIGURED) {
@@ -678,6 +682,25 @@ export default function Home() {
     }
   }
 
+  /**
+   * One-click fresh demo round: cancels any active run or multi-pass loop,
+   * clears the previous result/error, restores the 3-step walkthrough, closes
+   * the showcase and loads Sample 1. Consent is cleared by reset and never
+   * checked automatically.
+   */
+  async function handleStartFreshDemo(): Promise<void> {
+    handleResetStudio();
+    handleRestartWalkthrough();
+    setShowcaseEntry(null);
+    setShowcaseOpen(false);
+    await handleLoadSample1();
+  }
+
+  /**
+   * Runs every sample pair sequentially in demo mode. Guarded on demo mode
+   * and manual 18+ consent (React state + defense-in-depth DOM check), just
+   * like the 3-pass benchmark. Never spends live credits.
+   */
   async function runAllSamples(): Promise<void> {
     if (backendModeRef.current !== "demo") {
       return;
@@ -685,7 +708,13 @@ export default function Home() {
     if (!consentRef.current || !consentCheckboxChecked()) {
       return;
     }
+    // Any reset (including Start Fresh Demo) bumps the epoch and cancels the
+    // remaining samples so a fresh round is never overwritten by a stale loop.
+    const epoch = resetEpochRef.current;
     for (const sample of SAMPLE_PAIRS) {
+      if (resetEpochRef.current !== epoch) {
+        return;
+      }
       try {
         const [personFile, garmentFile] = await Promise.all([
           fetchSampleBlob(sample.personSrc, sample.personFileName),
@@ -695,6 +724,9 @@ export default function Home() {
           optimizeImage(personFile),
           optimizeImage(garmentFile),
         ]);
+        if (resetEpochRef.current !== epoch) {
+          return;
+        }
         handleSampleReady({
           person: personResult,
           garment: garmentResult,
@@ -708,12 +740,21 @@ export default function Home() {
         // consent=true.
         setConsent(true);
         await new Promise((resolve) => window.setTimeout(resolve, 500));
+        if (resetEpochRef.current !== epoch) {
+          return;
+        }
         // Use the ref so we always call the latest runTryOn (with fresh
         // canGenerate) after handleSampleReady re-renders the studio.
         await runTryOnRef.current();
         // Longer settle so each run registers in history before the next sample.
         await new Promise((resolve) => window.setTimeout(resolve, 1200));
+        if (resetEpochRef.current !== epoch) {
+          return;
+        }
       } catch {
+        if (resetEpochRef.current !== epoch) {
+          return;
+        }
         // Continue to the next sample even if one fails.
       }
     }
@@ -853,6 +894,7 @@ export default function Home() {
       consent: true,
     };
     benchmarkRunningRef.current = true;
+    const epoch = resetEpochRef.current;
     setBenchmark({
       running: true,
       pass: 0,
@@ -862,6 +904,15 @@ export default function Home() {
     let completedPasses = 0;
     try {
       for (let pass = 1; pass <= BENCHMARK_PASSES; pass += 1) {
+        if (resetEpochRef.current !== epoch) {
+          setBenchmark({
+            running: false,
+            pass: completedPasses,
+            total: BENCHMARK_PASSES,
+            message: `Benchmark cancelled — studio was reset. ${completedPasses} completed pass${completedPasses === 1 ? "" : "es"} saved to history.`,
+          });
+          return;
+        }
         // Re-check mode and consent before every pass so a mid-benchmark
         // change can never spend a live credit.
         if (
@@ -1200,6 +1251,8 @@ export default function Home() {
                 <PrivacyProof
                   personOptimized={person !== null}
                   garmentOptimized={garment !== null}
+                  person={person}
+                  garment={garment}
                 />
               </div>
             </Panel>
@@ -1380,7 +1433,7 @@ export default function Home() {
             <PanelHeading
               index="06 / Lookbook"
               title="Multi-outfit lookbook grid"
-              description="Completed runs grouped by garment title, with quality score, best latency, cache hits and pre-flight savings. Open any outfit in Showcase Mode."
+              description="Completed runs grouped by garment title, with quality score, best latency, cache hits and pre-flight savings. Switch between the grid and a sortable comparison matrix, and open any outfit in Showcase Mode."
             />
             <LookbookGrid
               runs={history}
@@ -1424,7 +1477,7 @@ export default function Home() {
               </button>
             ) : null}
             <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-              M018.1 · Command palette &amp; audit
+              M019.1 · Lookbook matrix &amp; pre-flight inspector
             </p>
           </div>
         </div>
@@ -1439,6 +1492,9 @@ export default function Home() {
         lookbook={lookbookInfo}
         history={history}
         historicalEntry={showcaseEntry}
+        onStartFreshDemo={() => {
+          void handleStartFreshDemo();
+        }}
       />
       <ShortcutsModal open={shortcutsOpen} onClose={closeShortcuts} />
       <CommandPalette
@@ -1473,6 +1529,9 @@ export default function Home() {
           }
         }}
         onRunAllSamples={runAllSamples}
+        onStartFreshDemo={() => {
+          void handleStartFreshDemo();
+        }}
         onRunBenchmark={runBenchmark}
         onCopySummary={handleCopySummary}
         onCopySnapshotLink={handleCopySnapshotLink}

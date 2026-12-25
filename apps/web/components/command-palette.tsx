@@ -13,6 +13,7 @@ type CommandPaletteProps = {
   runs: RunHistoryEntry[];
   onRunSample: (sampleId: string) => void;
   onRunAllSamples: () => Promise<void>;
+  onStartFreshDemo: () => void;
   onRunBenchmark: () => void;
   onCopySummary: () => void;
   onCopySnapshotLink: () => void;
@@ -55,6 +56,15 @@ const COMMAND_ITEMS: CommandItem[] = [
     label: "Load Sample 3: Black Midi Dress",
     description: "Load the black silk satin midi dress sample pair.",
     hint: "3",
+    disabled: false,
+    action: () => {},
+  },
+  {
+    id: "start-fresh-demo",
+    label: "Start Fresh Demo",
+    description:
+      "Cancel any active run, clear the result, restore the walkthrough and load Sample 1 — 18+ consent stays unchecked.",
+    hint: "",
     disabled: false,
     action: () => {},
   },
@@ -141,6 +151,7 @@ export function CommandPalette({
   consentCheckboxChecked,
   runs,
   onRunSample,
+  onStartFreshDemo,
   onRunBenchmark,
   onCopySummary,
   onCopySnapshotLink,
@@ -171,6 +182,9 @@ export function CommandPalette({
           break;
         case "load-sample-3":
           action = runSample("black-midi-dress");
+          break;
+        case "start-fresh-demo":
+          action = onStartFreshDemo;
           break;
         case "open-showcase":
           action = onOpenShowcase;
@@ -227,6 +241,7 @@ export function CommandPalette({
     consentCheckboxChecked,
     runs.length,
     onRunSample,
+    onStartFreshDemo,
     onRunBenchmark,
     onCopySummary,
     onCopySnapshotLink,
@@ -380,6 +395,7 @@ export function CommandPalette({
                       if (!item.disabled) {
                         item.action();
                       }
+                      onClose();
                     }}
                     disabled={item.disabled}
                     data-command-item={item.id}

@@ -35,6 +35,12 @@ type ShowcaseModalProps = {
   history: RunHistoryEntry[];
   /** Optional historical run (from the lookbook grid) to present instead of the live run. */
   historicalEntry?: RunHistoryEntry | null;
+  /**
+   * Starts one-click fresh demo round: cancels any active run, clears the
+   * result/error, restores the walkthrough and loads Sample 1 without ever
+   * auto-checking 18+ consent.
+   */
+  onStartFreshDemo?: (() => void) | null;
 };
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -68,6 +74,7 @@ export function ShowcaseModal({
   lookbook,
   history,
   historicalEntry = null,
+  onStartFreshDemo = null,
 }: ShowcaseModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -299,7 +306,7 @@ export function ShowcaseModal({
         )}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-paper/10 px-5 py-4 sm:px-6 sm:py-5">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-paper/10 px-5 py-4 sm:px-6 sm:py-5">
           <div className="min-w-0">
             <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-acid">
               Editorial showcase
@@ -311,15 +318,30 @@ export function ShowcaseModal({
               FitProof Studio — Showcase
             </h2>
           </div>
-          <button
-            ref={closeButtonRef}
-            type="button"
-            onClick={onClose}
-            aria-label="Close showcase"
-            className="inline-flex h-8 shrink-0 items-center rounded-sm border border-paper/20 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/70 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid showcase-no-print"
-          >
-            Close
-          </button>
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+            {onStartFreshDemo !== null ? (
+              <button
+                type="button"
+                onClick={onStartFreshDemo}
+                data-start-fresh-demo="true"
+                aria-label="Start Fresh Demo — reset studio and load Sample 1"
+                title="Cancel any active run, clear the result, restore the walkthrough and load Sample 1. 18+ consent is never checked automatically."
+                className="inline-flex min-h-8 shrink-0 items-center justify-center rounded-sm border border-acid/60 bg-acid/10 px-3 py-1 text-center font-mono text-[10px] uppercase leading-4 tracking-[0.14em] text-acid transition-colors hover:bg-acid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid showcase-no-print"
+              >
+                <span className="sm:hidden">Start Fresh</span>
+                <span className="hidden sm:inline">Start Fresh Demo</span>
+              </button>
+            ) : null}
+            <button
+              ref={closeButtonRef}
+              type="button"
+              onClick={onClose}
+              aria-label="Close showcase"
+              className="inline-flex h-8 shrink-0 items-center rounded-sm border border-paper/20 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/70 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid showcase-no-print"
+            >
+              Close
+            </button>
+          </div>
         </div>
 
         <div className="p-5 sm:p-6" id="showcase-modal-description">
@@ -344,6 +366,18 @@ export function ShowcaseModal({
                 Tip: press <kbd className="font-mono text-paper/70">S</kbd> to
                 open this showcase when a run is complete.
               </p>
+              {onStartFreshDemo !== null ? (
+                <div className="mt-5 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={onStartFreshDemo}
+                    data-start-fresh-demo-empty="true"
+                    className="inline-flex min-h-10 items-center justify-center rounded-sm border border-acid bg-acid px-4 py-2 text-center font-mono text-[10px] font-semibold uppercase leading-4 tracking-[0.16em] text-ink transition-colors hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid showcase-no-print"
+                  >
+                    Start Fresh Demo — Load Sample 1
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : (
             <>
