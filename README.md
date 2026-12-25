@@ -44,6 +44,54 @@ cache-hit averages with an honest speedup factor (or `n/a` when the cache-hit av
 0 ms), pre-flight byte-savings totals, and keyboard/touch/focus accessibility on the
 Before/After comparison slider.
 
+M017.1 adds **contact sheet & snapshot sharing**: editorial lookbook contact-sheet PNG
+export, read-only `#snapshot=` deep links for sharing any studio state, and waterfall
+replay of pipeline stages.
+
+M018.1 adds **command palette & hero preview**: Ctrl/Cmd+K command palette, editorial
+hero preview card, and waterfall replay enhancements.
+
+M019.1 adds **lookbook comparison matrix & pre-flight inspector**: side-by-side lookbook
+grid, pre-flight diagnostics inspector, and one-click demo reset.
+
+M020.1 adds **smart pre-flight re-encode savings & demo readiness strip**: automatic
+JPEG/PNG re-encode byte-savings reporting and a demo-mode readiness strip on the studio.
+
+M021.1 adds **studio error boundaries & safe storage**: React error boundaries that
+contain render failures, localStorage-safe persistence with corruption recovery, and
+social metadata (Open Graph / Twitter cards).
+
+M022.1 adds **built-in 1200×630 social cards, manifest, robots & sitemap**: `next/og`
+ImageResponse-rendered OG/Twitter images (zero external fetches, bundled font,
+`apps/web` palette), `/manifest.webmanifest`, `/robots.txt`, and `/sitemap.xml` for
+production SEO and PWA installability.
+
+M023.1 adds **cold-start timer, quick-start strip & landmark accessibility**: honest
+`Waking API… Ns` elapsed counter with a manual "Retry now" button on slow `/healthz`,
+a compact Quick-Start strip (Load Sample #1 / Open Showcase / Command Palette) that
+hides after a run completes, a visually hidden Skip-to-Studio link with visible focus
+ring, `<main id="studio-main">` landmark, and a clean heading hierarchy (h1→h2→h3→h4)
+with `:focus-visible` rings throughout.
+
+## Release readiness overview (M001 → M023)
+
+For judges: FitProof Studio is a complete try-on commerce studio with a Go SSE Gateway
+backend and a Next.js web frontend, deployable for ₹0 on Render Free + Vercel Hobby.
+
+| Capability | Implementation | Milestone |
+|---|---|---|
+| Go SSE Gateway + SHA-256 Result Cache | `apps/api` — SSE stream at `POST /api/tryons/stream`, cache by content hash, singleflight coalescing, atomic credit guard | M002.1 |
+| Smart JPEG/PNG Pre-Flight | `apps/web` — browser resize/re-encode/EXIF strip, longest edge 1536px, under 4 MB, advisory quality diagnostics | M003.1 / M006.1 |
+| Editorial Showcase Mode (S / N) | `apps/web` — showcase modal (keyboard `S`), next/previous garment navigation | M018.1 / M019.1 |
+| Lookbook Contact Sheet PNG | `apps/web` — one-click printable contact sheet of all try-on results | M017.1 |
+| Read-Only `#snapshot=` Links | `apps/web` — URL-synchronized studio state, shareable read-only snapshots | M017.1 |
+| Command Palette (Ctrl/Cmd+K) | `apps/web` — global palette for samples, presets, and actions | M018.1 |
+| Cold-Start Timer UX | `apps/web` — `Waking API… Ns` counter + manual "Retry now" on slow `/healthz` | M023.1 |
+| Built-in next/og 1200×630 Social Cards | `apps/web` — `ImageResponse` OG/Twitter images, zero external fetches | M022.1 |
+| Error Boundaries + Safe Storage | `apps/web` — React error boundaries, localStorage with corruption recovery | M021.1 |
+| 18+ Consent Gate | `apps/web` — manual checkbox, never auto-checked, server re-validates `consent=true` | M003.1 |
+| Benchmarking & Audit | `apps/web` — Run 3× Benchmark, P50/P95 latency, JSON/Markdown/HTML exports | M011.1 |
+
 ## Repository layout
 
 ```
@@ -57,7 +105,8 @@ Before/After comparison slider.
 ├── README.md
 ├── render.yaml             # Render Blueprint for apps/api (free plan)
 ├── scripts
-│   └── live-smoke.sh       # One-command live-API smoke test (SSE; no secrets)
+│   ├── live-smoke.sh       # One-command live-API smoke test (SSE; no secrets)
+│   └── verify-release.sh   # Zero-dependency one-command release verifier (M024.1)
 └── apps
     ├── api                 # Go + chi backend (Render)
     │   ├── api_errors.go   # Stable error codes + typed JSON error writer
@@ -226,6 +275,9 @@ been added since M002.1.
 | `CLOTHSY_API_KEY`      | `apps/api`  | empty                                            | Optional; non-empty selects `"live"` mode (real Clothsy calls), empty selects `"demo"` |
 | `CREDIT_BUDGET_CAP`    | `apps/api`  | `100`                                            | Integer > 0; maximum concurrent/unrefunded reservations      |
 | `NEXT_PUBLIC_API_URL`  | `apps/web`  | none (unset → page shows "Unreachable")          | Public base URL of `apps/api`                                |
+| `NEXT_PUBLIC_SITE_URL` | `apps/web`  | none (defaults to `http://localhost:3000`)       | Public origin for canonical URL, OG/Twitter image URLs,      |
+|                        |             |                                                  | `robots.txt` sitemap, and `sitemap.xml`. Set on Vercel to    |
+|                        |             |                                                  | your production origin (e.g. `https://<app>.vercel.app`).    |
 
 `apps/api` fails fast at startup if any value is invalid. Validation errors never include
 `CLOTHSY_API_KEY`, and the key is never logged.
@@ -452,6 +504,27 @@ aggregates for the current process; there is no persistence across restarts.
 - **CORS is an explicit allowlist of one origin**, configured per environment
   (`http://localhost:3000` locally, the Vercel production URL in production).
 
+## Privacy & security guarantees
+
+- **No secrets in `apps/web`.** `CLOTHSY_API_KEY` is never referenced in `apps/web`,
+  never given a `NEXT_PUBLIC_*` prefix, and never transmitted to the browser. It exists
+  only as a server-side environment variable on `apps/api` (Render). The only
+  `CLOTHSY_API_KEY` mention in `apps/web` is a documentation string at
+  `apps/web/components/architecture-flow.tsx:25`.
+- **Manual 18+ consent, never auto-checked.** The consent checkbox is always unchecked
+  by default. Loading a sample (including Quick-Start Load Sample #1) never ticks it.
+  The user must explicitly opt in; `apps/api` rejects any request with `consent != "true"`.
+- **No fabricated results.** Demo mode returns `is_demo: true` with an empty
+  `result_url` and never claims a live AI image was produced. Live mode only returns
+  `result_url` values received from Clothsy.
+- **No dangerous DOM APIs.** `apps/web` contains zero `dangerouslySetInnerHTML`,
+  `window.alert`, or `window.confirm`. Strict TypeScript with zero bare `any`.
+- **Cache stores metadata only.** The SHA-256 result cache holds `result_url`,
+  `is_demo`, and timestamps — never image bytes. 30-minute TTL, max 512 entries.
+- **Errors never leak keys.** Upstream error messages are redacted (API key replaced
+  with `[redacted]`), stripped of control characters, and length-bounded before reaching
+  any SSE event or HTTP response.
+
 ## Deployment
 
 Targets: **API on Render Free** (native Go runtime, no Dockerfile) and **Web on Vercel
@@ -535,6 +608,10 @@ No `vercel.json` is needed; Next.js 16 is auto-detected. Step by step:
    - `NEXT_PUBLIC_API_URL=https://<your-render-service>.onrender.com` — the public API
      base URL, with no trailing slash. It is inlined into the browser bundle at build
      time, so changing it requires a redeploy.
+   - `NEXT_PUBLIC_SITE_URL=https://<your-vercel-app>.vercel.app` — the public web origin,
+     no trailing slash. Used for canonical URL, OG/Twitter image URLs, `robots.txt`
+     sitemap reference, and `sitemap.xml`. You can set this after the first deploy once
+     you know the Vercel URL, then redeploy.
    Do **not** add `CLOTHSY_API_KEY` or any other secret to Vercel; the browser never
    talks to Clothsy.
 5. Deploy. Vercel reports the production URL (for example
@@ -549,6 +626,26 @@ No `vercel.json` is needed; Next.js 16 is auto-detected. Step by step:
 Preview deployments get a different origin per deployment; CORS allows only one
 `ALLOWED_ORIGIN`, so either test against the production origin or temporarily point
 `ALLOWED_ORIGIN` at a preview origin.
+
+## Release verification
+
+Run `scripts/verify-release.sh` from the repository root before any release. It is a
+zero-dependency, one-command verifier (POSIX bash, `set -euo pipefail`) that runs:
+
+- **apps/api:** `gofmt -l .` (must print nothing), `go vet ./...`, `go build ./...`,
+  `go test -race -count=1 ./...` (race tests require Linux/macOS with a C toolchain;
+  locally on Windows run `go test -count=1 ./...` without `-race`).
+- **apps/web:** `npx tsc --noEmit`, `npm run lint`, `npm run build`
+  (with `NEXT_PUBLIC_API_URL` set).
+- **Security audit:** `CLOTHSY_API_KEY` only appears in the documentation string at
+  `apps/web/components/architecture-flow.tsx:25`; zero `dangerouslySetInnerHTML`,
+  `window.alert`, or `window.confirm`; strict TypeScript with zero bare `any`.
+
+Example:
+
+```bash
+bash scripts/verify-release.sh
+```
 
 ### Live verification with Clothsy (release checklist)
 
