@@ -15,7 +15,7 @@ const FLOW_NODES: readonly FlowNode[] = [
     id: "preflight",
     label: "Browser Pre-flight",
     detail:
-      "Client-side optimizer in lib/preflight.ts: validates JPEG/PNG magic bytes, strips EXIF/GPS metadata via canvas re-encode, caps the longest edge at 1536 px, and steps quality/dimensions down until each image is under 4 MB. Quality signals (sharp/blurry, well-lit/too-dark/blown-out, framing) are advisory only — they never block upload.",
+      "Client-side optimizer in lib/preflight.ts: validates JPEG/PNG magic bytes, keeps already-small metadata-free originals byte-for-byte, and otherwise re-encodes through a canvas to strip EXIF/GPS metadata, caps the longest edge at 1536 px, and steps quality/dimensions down until each image is under 4 MB. Quality signals (sharp/blurry, well-lit/too-dark/blown-out, framing) are advisory only — they never block upload.",
     source: "lib/preflight.ts",
   },
   {

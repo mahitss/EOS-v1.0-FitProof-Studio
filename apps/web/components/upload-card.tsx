@@ -221,7 +221,9 @@ export function UploadCard({
               <div className="min-w-0">
                 <p className="text-sm font-medium leading-5 text-paper">
                   {formatBytes(value.originalBytes)} →{" "}
-                  {formatBytes(value.optimizedBytes)} · EXIF stripped · Ready
+                  {formatBytes(value.optimizedBytes)} ·{" "}
+                  {value.keptOriginal ? "Metadata-free" : "EXIF stripped"} ·
+                  Ready
                 </p>
                 <p className="mt-1.5 break-words font-mono text-[11px] leading-5 text-paper/45">
                   {value.resized
@@ -235,7 +237,13 @@ export function UploadCard({
                     under 4 MB.
                   </p>
                 ) : null}
-                {!value.resized && value.originalBytes === value.optimizedBytes ? (
+                {value.keptOriginal ? (
+                  <p className="mt-1.5 text-xs leading-5 text-paper/45">
+                    Already compact &amp; metadata-free — original bytes kept
+                    as-is.
+                  </p>
+                ) : !value.resized &&
+                  value.originalBytes === value.optimizedBytes ? (
                   <p className="mt-1.5 text-xs leading-5 text-paper/45">
                     Already compact — re-encoded cleanly.
                   </p>

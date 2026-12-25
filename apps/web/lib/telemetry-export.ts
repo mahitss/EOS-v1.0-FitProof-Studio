@@ -164,6 +164,48 @@ function escapeCell(value: string): string {
   return value.replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
 }
 
+/**
+ * Renders a pure-CSS horizontal stacked waterfall bar for a single run's
+ * timings (Pre-flight / Upload / Generation). Handles 0 ms cache hits
+ * honestly without divide-by-zero or NaN.
+ */
+export function renderWaterfallBar(timings: ExportedTimingsMs): string {
+  const total = Math.max(0, timings.total);
+  const upload = Math.max(0, timings.upload);
+  const generation = Math.max(0, timings.generation);
+  const clientPreflight = Math.max(0, timings.clientPreflight ?? 0);
+
+  // Shared denominator; always >= 1 so no divide-by-zero or NaN.
+  const scale = Math.max(total, clientPreflight, upload + generation, 1);
+  const widthPercent = (value: number) =>
+    Math.min(100, Math.max(0, (value / scale) * 100));
+
+  const preflightPct = widthPercent(clientPreflight);
+  const uploadPct = widthPercent(upload);
+  const generationPct = widthPercent(generation);
+  const overheadPct = Math.max(
+    0,
+    Math.min(100, 100 - preflightPct - uploadPct - generationPct),
+  );
+
+  const totalIsZero = total === 0 && upload === 0 && generation === 0;
+
+  return `
+    <div class="waterfall-wrap">
+      <div class="waterfall-label">Pre-flight · client</div>
+      <div class="waterfall-track">
+        <div class="waterfall-segment waterfall-preflight" style="width: ${preflightPct}%"></div>
+        <div class="waterfall-segment waterfall-upload" style="width: ${uploadPct}%"></div>
+        <div class="waterfall-segment waterfall-generation" style="width: ${generationPct}%"></div>
+        <div class="waterfall-segment waterfall-overhead" style="width: ${overheadPct}%"></div>
+      </div>
+      <div class="waterfall-value">
+        ${totalIsZero ? "0 ms cache hit" : formatNumber(total) + " ms"}
+      </div>
+    </div>
+  `;
+}
+
 function formatUtc(timestamp: number | null): string {
   if (timestamp === null) {
     return "n/a";
@@ -487,6 +529,7 @@ export function buildTelemetryHtml(
           <td class="num">${escapeHtml(formatNumber(run.timingsMs.total))}</td>
           <td class="num">${escapeHtml(formatNumber(run.timingsMs.upload))}</td>
           <td class="num">${escapeHtml(formatNumber(run.timingsMs.generation))}</td>
+          <td class="waterfall-cell">${renderWaterfallBar(run.timingsMs)}</td>
           <td class="num">${escapeHtml(preflightMs)}</td>
           <td class="num">${escapeHtml(formatNumber(run.creditsUsed))}</td>
           <td>${escapeHtml(savedLabel)}</td>
@@ -511,6 +554,7 @@ export function buildTelemetryHtml(
             <th scope="col">Total ms</th>
             <th scope="col">Upload ms</th>
             <th scope="col">Generation ms</th>
+            <th scope="col">Waterfall</th>
             <th scope="col">Client pre-flight ms</th>
             <th scope="col">Credits</th>
             <th scope="col">Pre-flight savings</th>
@@ -609,6 +653,15 @@ export function buildTelemetryHtml(
     .empty { border: 1px dashed rgba(242, 238, 227, 0.2); border-radius: 8px; padding: 24px; text-align: center; color: rgba(242, 238, 227, 0.5); }
     .footnote { margin: 16px 0 0; font-size: 11px; line-height: 1.6; color: rgba(242, 238, 227, 0.42); }
     footer { margin-top: 32px; border-top: 1px solid rgba(242, 238, 227, 0.12); padding-top: 14px; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace; font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(242, 238, 227, 0.32); }
+    .waterfall-wrap { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10px; }
+    .waterfall-label { color: rgba(242, 238, 227, 0.45); margin-bottom: 2px; }
+    .waterfall-track { height: 6px; width: 100%; background: rgba(242, 238, 227, 0.10); border-radius: 3px; overflow: hidden; display: flex; }
+    .waterfall-segment { height: 100%; }
+    .waterfall-segment.waterfall-preflight { background: rgba(242, 238, 227, 0.50); }
+    .waterfall-segment.waterfall-upload { background: var(--acid); }
+    .waterfall-segment.waterfall-generation { background: var(--coral); }
+    .waterfall-segment.waterfall-overhead { background: rgba(242, 238, 227, 0.20); }
+    .waterfall-value { color: rgba(242, 238, 227, 0.70); margin-top: 2px; }
     @media (max-width: 760px) {
       body { padding: 20px 12px 32px; }
       h1 { font-size: 30px; }

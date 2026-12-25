@@ -29,71 +29,84 @@ type ResultPanelProps = {
   completedAt?: number | null;
   /** Snapshot of the completed run's title and pre-flight savings for the Lookbook card. */
   lookbook?: ResultLookbookInfo | null;
+  /** Loads sample pair 1 (fetch + optimize + preflight), used by the hero preview CTA. */
+  onLoadSample?: (() => void) | (() => Promise<void>) | null;
 };
 
 type BadgeItem = { tone: BadgeTone; label: string };
 
-const STAGE_CHAIN = [
-  "validated",
-  "cache_check",
-  "uploading",
-  "queued",
-  "polling",
-  "complete",
-] as const;
-
-function IdleState() {
+function IdleState({ onLoadSample }: { onLoadSample?: (() => void) | (() => Promise<void>) | null }) {
   return (
-    <div className="relative px-5 py-12 sm:px-10 sm:py-16">
-      <div className="mx-auto max-w-lg text-center">
-        <div
-          aria-hidden="true"
-          className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-paper/15 font-display text-2xl text-acid"
-        >
-          ◐
+    <div className="relative px-5 py-12 sm:px-10 sm:py-16" data-hero-preview="true">
+      <div className="mx-auto max-w-lg">
+        <div className="rounded-lg border border-paper/12 bg-ink p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-acid">
+              Editorial showcase
+            </p>
+            <h2 className="mt-1 font-display text-2xl leading-tight text-paper">
+              How FitProof works
+            </h2>
+          </div>
+          <p className="mt-3 text-sm leading-6 text-paper/70 max-w-md">
+            Three pillars power every try-on: browser pre-flight, the Go API
+            gateway, and honest audit export. Load a sample pair, confirm
+            consent, and generate to see the full pipeline in action.
+          </p>
+          <div className="mt-6 grid gap-4 sm:grid-cols-3">
+            <div className="rounded-md border border-paper/10 bg-ink/30 p-4">
+              <div className="flex h-10 w-10 items-center justify-center rounded-md border border-paper/15 bg-acid/10 mb-3">
+                <span className="text-acid font-display text-lg">▸</span>
+              </div>
+              <h4 className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper mb-1">
+                Client pre-flight
+              </h4>
+              <p className="text-xs leading-5 text-paper/60">
+                EXIF/GPS stripped, resized under 4 MB, quality signals checked
+                before upload.
+              </p>
+            </div>
+            <div className="rounded-md border border-paper/10 bg-ink/30 p-4">
+              <div className="flex h-10 w-10 items-center justify-center rounded-md border border-paper/15 bg-acid/10 mb-3">
+                <span className="text-acid font-display text-lg">▸</span>
+              </div>
+              <h4 className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper mb-1">
+                Go API gateway
+              </h4>
+              <p className="text-xs leading-5 text-paper/60">
+                Consent gate, SHA-256 cache, rate limits, SSE stage telemetry.
+              </p>
+            </div>
+            <div className="rounded-md border border-paper/10 bg-ink/30 p-4">
+              <div className="flex h-10 w-10 items-center justify-center rounded-md border border-paper/15 bg-acid/10 mb-3">
+                <span className="text-acid font-display text-lg">▸</span>
+              </div>
+              <h4 className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper mb-1">
+                Audit &amp; export
+              </h4>
+              <p className="text-xs leading-5 text-paper/60">
+                PNG lookbook cards, JSON/Markdown/HTML reports, replay
+                waterfall.
+              </p>
+            </div>
+          </div>
+          <div className="mt-6 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => {
+                onLoadSample?.();
+              }}
+              disabled={!onLoadSample}
+              aria-label="Load sample pair 1"
+              className="inline-flex h-9 items-center gap-2 rounded-sm border border-acid/60 bg-acid px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-ink hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-acid">
+                Load Sample 1
+              </span>
+              <span aria-hidden="true" className="text-acid">▸</span>
+            </button>
+          </div>
         </div>
-        <h3 className="mt-5 font-display text-3xl leading-[1.05] tracking-tight sm:text-4xl">
-          Your try-on lands here.
-        </h3>
-        <p className="mt-3 text-sm leading-6 text-paper/55">
-          Finish the steps on the left, confirm consent, and generate. Every
-          pipeline stage streams into this panel in real time — no fake
-          progress bars.
-        </p>
-
-        <ol className="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-2 font-mono text-[10px] uppercase tracking-[0.14em] text-paper/40">
-          {STAGE_CHAIN.map((stage, index) => (
-            <li key={stage} className="flex items-center gap-2">
-              <span>{stage}</span>
-              {index < STAGE_CHAIN.length - 1 ? (
-                <span aria-hidden="true" className="text-paper/20">
-                  →
-                </span>
-              ) : null}
-            </li>
-          ))}
-        </ol>
-
-        <ul className="mx-auto mt-8 grid max-w-md gap-2.5 border-t border-paper/10 pt-6 text-left text-sm leading-6 text-paper/60">
-          <li>
-            <span aria-hidden="true" className="mr-2 text-acid">
-              ↗
-            </span>
-            Browser pre-flight strips EXIF and keeps each upload under 4 MB.
-          </li>
-          <li>
-            <span aria-hidden="true" className="mr-2 text-acid">
-              ↗
-            </span>
-            Identical requests hit the SHA-256 cache for 0 credits.
-          </li>
-          <li>
-            <span aria-hidden="true" className="mr-2 text-acid">
-              ↗
-            </span>
-            Demo mode runs the full pipeline and never fabricates an image.
-          </li>
-        </ul>
       </div>
     </div>
   );
@@ -645,9 +658,10 @@ export function ResultPanel({
   onRetry,
   completedAt = null,
   lookbook = null,
+  onLoadSample,
 }: ResultPanelProps) {
   if (run.status === "idle") {
-    return <IdleState />;
+    return <IdleState onLoadSample={onLoadSample} />;
   }
 
   const showTimeline = !(run.status === "failed" && run.events.length === 0);

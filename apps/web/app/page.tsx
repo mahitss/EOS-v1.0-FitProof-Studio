@@ -12,6 +12,7 @@ import { ResultPanel, type ResultLookbookInfo } from "@/components/result-panel"
 import { RunHistory, type BenchmarkControl } from "@/components/run-history";
 import { ShortcutsModal } from "@/components/shortcuts-modal";
 import { ShowcaseModal } from "@/components/showcase-modal";
+import { CommandPalette } from "@/components/command-palette";
 import { ArchitectureFlow } from "@/components/architecture-flow";
 import { LookbookGrid } from "@/components/lookbook-grid";
 import { CacheLedger } from "@/components/cache-ledger";
@@ -26,7 +27,7 @@ import { UploadCard } from "@/components/upload-card";
 import { Badge, Panel, PanelHeading, type BadgeTone } from "@/components/ui";
 import { API_CONFIGURED } from "@/lib/api";
 import { classNames, isAbortError, safeHttpUrl } from "@/lib/format";
-import { formatLatencyMs } from "@/lib/session-metrics";
+import { deriveSessionMetrics, formatLatencyMs, formatSpeedupFactor } from "@/lib/session-metrics";
 import {
   readSnapshotFromLocation,
   type SnapshotSummary,
@@ -38,7 +39,7 @@ import {
   saveRunHistory,
   type RunHistoryEntry,
 } from "@/lib/history";
-import { optimizeImage } from "@/lib/preflight";
+import { MAX_UPLOAD_BYTES, optimizeImage } from "@/lib/preflight";
 import type { PreflightResult } from "@/lib/preflight";
 import type { RunFailure, RunState, RunStatus } from "@/lib/run";
 import type { ApiMode } from "@/lib/types";
@@ -49,6 +50,15 @@ import {
 } from "@/lib/title";
 import { streamTryOn, TryOnClientError } from "@/lib/tryon-client";
 import { useObjectUrl } from "@/lib/use-object-url";
+import {
+  buildJudgeSummaryMarkdown,
+  buildTelemetryHtml,
+  buildTelemetryJson,
+  buildTelemetryMarkdown,
+  downloadTextFile,
+  telemetryFilename,
+} from "@/lib/telemetry-export";
+import { buildSnapshotHash } from "@/lib/snapshot";
 
 const BENCHMARK_PASSES = 3;
 
@@ -91,6 +101,25 @@ function isEditableShortcutTarget(target: EventTarget | null): boolean {
     target.closest(
       'input, textarea, select, [contenteditable="true"], [contenteditable=""]',
     ) !== null
+  );
+}
+
+/**
+ * Factual pre-flight readiness check used by the demo readiness strip: the
+ * result must carry a non-empty API-accepted blob whose byte count fits under
+ * the upload limit and has usable output dimensions.
+ */
+function isPreflightResultReady(result: PreflightResult | null): boolean {
+  if (result === null) {
+    return false;
+  }
+  return (
+    (result.outputType === "image/jpeg" || result.outputType === "image/png") &&
+    result.optimizedBytes > 0 &&
+    result.optimizedBytes <= MAX_UPLOAD_BYTES &&
+    result.blob.size === result.optimizedBytes &&
+    result.width > 0 &&
+    result.height > 0
   );
 }
 
@@ -140,8 +169,15 @@ export default function Home() {
   const [activeSampleId, setActiveSampleId] = useState<string | null>(null);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [backendMode, setBackendMode] = useState<ApiMode | null>(null);
+  // True only after /healthz succeeds; read by the Showcase readiness strip.
+  const [apiReachable, setApiReachable] = useState(false);
+  const handleBackendReachable = useCallback((reachable: boolean) => {
+    setApiReachable(reachable);
+  }, []);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const closeCommandPalette = useCallback(() => setCommandPaletteOpen(false), []);
   const [showcaseOpen, setShowcaseOpen] = useState(false);
   const closeShowcase = useCallback(() => setShowcaseOpen(false), []);
   const [showcaseEntry, setShowcaseEntry] = useState<RunHistoryEntry | null>(
@@ -174,6 +210,9 @@ export default function Home() {
   const backendModeRef = useRef<ApiMode | null>(null);
   const consentRef = useRef(false);
   const benchmarkRunningRef = useRef(false);
+  // Bumped on every studio reset so multi-pass benchmark / run-all loops
+  // started before the reset stop instead of continuing on stale inputs.
+  const resetEpochRef = useRef(0);
   const personPreviewUrl = useObjectUrl(person?.blob ?? null);
 
   useEffect(() => {
@@ -197,14 +236,10 @@ export default function Home() {
     // mount and whenever the hash changes (e.g. opening a shared snapshot
     // link). Malformed or oversized payloads are rejected silently by the
     // parser; no image bytes, URLs, or secrets are stored in the hash.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- URL fragment
-    // is an external store read on mount/hashchange; no cascading render.
     const handleHashChange = () => {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSnapshot(readSnapshotFromLocation());
     };
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSnapshot(readSnapshotFromLocation());
+    handleHashChange();
     window.addEventListener("hashchange", handleHashChange);
     return () => window.removeEventListener("hashchange", handleHashChange);
   }, []);
@@ -270,8 +305,10 @@ export default function Home() {
   }
 
   function handleResetStudio(): void {
-    // Cancel any in-flight run or benchmark pass first, then clear every piece
-    // of studio state. Run history is intentionally kept until Clear history.
+    // Cancel any in-flight run or multi-pass loop first, then clear every
+    // piece of studio state. Run history is intentionally kept until Clear
+    // history.
+    resetEpochRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
     runIdRef.current += 1;
@@ -343,6 +380,9 @@ export default function Home() {
     garment !== null &&
     titleCheck.valid &&
     consent;
+  const inputsLoaded = person !== null && garment !== null;
+  const preflightReady =
+    isPreflightResultReady(person) && isPreflightResultReady(garment);
   const canGenerate = inputsReady && !busy;
   const benchmarkDisabledReasons: string[] = [];
   if (!API_CONFIGURED) {
@@ -638,6 +678,52 @@ export default function Home() {
   }
 
   /**
+   * Loads Sample 1 (Camel Oversized Coat pair) through the normal sample
+   * handler. Replacing the person photo always clears 18+ consent.
+   */
+  async function handleLoadSample1(): Promise<void> {
+    if (!API_CONFIGURED) {
+      return;
+    }
+    const sample = SAMPLE_PAIRS[0];
+    if (!sample) {
+      return;
+    }
+    try {
+      const [personFile, garmentFile] = await Promise.all([
+        fetchSampleBlob(sample.personSrc, sample.personFileName),
+        fetchSampleBlob(sample.garmentSrc, sample.garmentFileName),
+      ]);
+      const [personResult, garmentResult] = await Promise.all([
+        optimizeImage(personFile),
+        optimizeImage(garmentFile),
+      ]);
+      handleSampleReady({
+        person: personResult,
+        garment: garmentResult,
+        presetId: sample.presetId,
+        sampleId: sample.id,
+      });
+    } catch {
+      // Silent failure; user can try again.
+    }
+  }
+
+  /**
+   * One-click fresh demo round: cancels any active run or multi-pass loop,
+   * clears the previous result/error, restores the 3-step walkthrough, closes
+   * the showcase and loads Sample 1. Consent is cleared by reset and never
+   * checked automatically.
+   */
+  async function handleStartFreshDemo(): Promise<void> {
+    handleResetStudio();
+    handleRestartWalkthrough();
+    setShowcaseEntry(null);
+    setShowcaseOpen(false);
+    await handleLoadSample1();
+  }
+
+  /**
    * Runs every sample pair sequentially in demo mode. Guarded on demo mode
    * and manual 18+ consent (React state + defense-in-depth DOM check), just
    * like the 3-pass benchmark. Never spends live credits.
@@ -649,7 +735,13 @@ export default function Home() {
     if (!consentRef.current || !consentCheckboxChecked()) {
       return;
     }
+    // Any reset (including Start Fresh Demo) bumps the epoch and cancels the
+    // remaining samples so a fresh round is never overwritten by a stale loop.
+    const epoch = resetEpochRef.current;
     for (const sample of SAMPLE_PAIRS) {
+      if (resetEpochRef.current !== epoch) {
+        return;
+      }
       try {
         const [personFile, garmentFile] = await Promise.all([
           fetchSampleBlob(sample.personSrc, sample.personFileName),
@@ -659,6 +751,9 @@ export default function Home() {
           optimizeImage(personFile),
           optimizeImage(garmentFile),
         ]);
+        if (resetEpochRef.current !== epoch) {
+          return;
+        }
         handleSampleReady({
           person: personResult,
           garment: garmentResult,
@@ -672,15 +767,100 @@ export default function Home() {
         // consent=true.
         setConsent(true);
         await new Promise((resolve) => window.setTimeout(resolve, 500));
+        if (resetEpochRef.current !== epoch) {
+          return;
+        }
         // Use the ref so we always call the latest runTryOn (with fresh
         // canGenerate) after handleSampleReady re-renders the studio.
         await runTryOnRef.current();
         // Longer settle so each run registers in history before the next sample.
         await new Promise((resolve) => window.setTimeout(resolve, 1200));
+        if (resetEpochRef.current !== epoch) {
+          return;
+        }
       } catch {
+        if (resetEpochRef.current !== epoch) {
+          return;
+        }
         // Continue to the next sample even if one fails.
       }
     }
+  }
+
+  async function handleCopySummary(): Promise<void> {
+    if (history.length === 0) {
+      return;
+    }
+    const markdown = buildJudgeSummaryMarkdown(history);
+    try {
+      if (
+        typeof navigator === "undefined" ||
+        navigator.clipboard === undefined ||
+        typeof navigator.clipboard.writeText !== "function"
+      ) {
+        throw new Error("Clipboard API unavailable");
+      }
+      await navigator.clipboard.writeText(markdown);
+    } catch {
+      // Clipboard unavailable; silently fail.
+    }
+  }
+
+  async function handleCopySnapshotLink(): Promise<void> {
+    if (history.length === 0) {
+      return;
+    }
+    const metrics = deriveSessionMetrics(history);
+    const summary: SnapshotSummary = {
+      version: "1",
+      mode: backendMode === "live" ? "live" : "demo",
+      runs: metrics.totalRuns,
+      coldRuns: metrics.coldRuns,
+      cacheHits: metrics.cacheHits,
+      p50TotalMs: metrics.p50TotalMs,
+      p95TotalMs: metrics.p95TotalMs,
+      speedupLabel: formatSpeedupFactor(metrics.cacheSpeedupFactor),
+      creditsSaved: metrics.creditsSaved,
+      preflightSavedBytes: metrics.preflightSavedBytes,
+      preflightSavedPct: metrics.preflightSavedPercent,
+      generatedAt: Date.now(),
+    };
+    const hash = buildSnapshotHash(summary);
+    if (hash === null) {
+      return;
+    }
+    const url = `${window.location.origin}${window.location.pathname}${hash}`;
+    try {
+      if (
+        typeof navigator === "undefined" ||
+        navigator.clipboard === undefined ||
+        typeof navigator.clipboard.writeText !== "function"
+      ) {
+        throw new Error("Clipboard API unavailable");
+      }
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // Clipboard unavailable; silently fail.
+    }
+  }
+
+  async function handleExport(format: "json" | "md" | "html"): Promise<void> {
+    if (history.length === 0) {
+      return;
+    }
+    const now = new Date();
+    if (format === "json") {
+      const filename = telemetryFilename("json", now);
+      downloadTextFile(filename, buildTelemetryJson(history, now), "application/json;charset=utf-8");
+      return;
+    }
+    if (format === "html") {
+      const filename = telemetryFilename("html", now);
+      downloadTextFile(filename, buildTelemetryHtml(history, now), "text/html;charset=utf-8");
+      return;
+    }
+    const filename = telemetryFilename("md", now);
+    downloadTextFile(filename, buildTelemetryMarkdown(history, now), "text/markdown;charset=utf-8");
   }
 
   function consentCheckboxChecked(): boolean {
@@ -741,6 +921,7 @@ export default function Home() {
       consent: true,
     };
     benchmarkRunningRef.current = true;
+    const epoch = resetEpochRef.current;
     setBenchmark({
       running: true,
       pass: 0,
@@ -750,6 +931,15 @@ export default function Home() {
     let completedPasses = 0;
     try {
       for (let pass = 1; pass <= BENCHMARK_PASSES; pass += 1) {
+        if (resetEpochRef.current !== epoch) {
+          setBenchmark({
+            running: false,
+            pass: completedPasses,
+            total: BENCHMARK_PASSES,
+            message: `Benchmark cancelled — studio was reset. ${completedPasses} completed pass${completedPasses === 1 ? "" : "es"} saved to history.`,
+          });
+          return;
+        }
         // Re-check mode and consent before every pass so a mid-benchmark
         // change can never spend a live credit.
         if (
@@ -873,6 +1063,27 @@ export default function Home() {
     return () => window.removeEventListener("keydown", handleShortcutsKey);
   }, []);
 
+  useEffect(() => {
+    function handleCommandPaletteKey(event: KeyboardEvent): void {
+      if (event.defaultPrevented || event.isComposing || event.repeat) {
+        return;
+      }
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+        return;
+      }
+      if (event.key !== "k" && event.key !== "K") {
+        return;
+      }
+      if (isEditableShortcutTarget(event.target)) {
+        return;
+      }
+      event.preventDefault();
+      setCommandPaletteOpen((open) => !open);
+    }
+    window.addEventListener("keydown", handleCommandPaletteKey);
+    return () => window.removeEventListener("keydown", handleCommandPaletteKey);
+  }, []);
+
   function handleCancel(): void {
     abortRef.current?.abort();
   }
@@ -907,7 +1118,10 @@ export default function Home() {
             >
               ?
             </button>
-            <BackendStatus onModeChange={setBackendMode} />
+            <BackendStatus
+              onModeChange={setBackendMode}
+              onReachableChange={handleBackendReachable}
+            />
             <button
               type="button"
               onClick={() => setShowcaseOpen((open) => !open)}
@@ -918,6 +1132,17 @@ export default function Home() {
               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-paper/20 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/60 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
             >
               Showcase
+            </button>
+            <button
+              type="button"
+              onClick={() => setCommandPaletteOpen((open) => !open)}
+              aria-label="Open command palette"
+              aria-haspopup="dialog"
+              aria-expanded={commandPaletteOpen}
+              title="Open command palette (Ctrl/Cmd + K)"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-paper/20 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/60 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+            >
+              K
             </button>
           </div>
         </div>
@@ -986,9 +1211,10 @@ export default function Home() {
             </div>
             <div className="lg:pb-1">
               <p className="max-w-md text-sm leading-6 text-paper/60 sm:text-base sm:leading-7">
-                FitProof optimizes both photos in your browser — EXIF stripped,
-                resized, under 4 MB — then streams the try-on pipeline live with
-                real credit, cache and latency telemetry.
+                FitProof pre-flights both photos in your browser — EXIF stripped
+                when re-encoded, metadata-free originals kept as-is, always
+                under 4 MB — then streams the try-on pipeline live with real
+                credit, cache and latency telemetry.
               </p>
             </div>
           </div>
@@ -1012,7 +1238,7 @@ export default function Home() {
               <PanelHeading
                 index="01 / Inputs"
                 title="Two photos, optimized first"
-                description="Start with a local sample pair or add your own photos. Everything is processed locally before upload — files are re-encoded through a canvas, which strips EXIF/GPS metadata and enforces the API's limits."
+                description="Start with a local sample pair or add your own photos. Everything is processed locally before upload — already small, metadata-free files are kept as-is; anything else is re-encoded through a canvas, which strips EXIF/GPS metadata and enforces the API's limits."
                 action={
                   <button
                     type="button"
@@ -1056,6 +1282,8 @@ export default function Home() {
                 <PrivacyProof
                   personOptimized={person !== null}
                   garmentOptimized={garment !== null}
+                  person={person}
+                  garment={garment}
                 />
               </div>
             </Panel>
@@ -1209,6 +1437,7 @@ export default function Home() {
                 onRetry={() => void runTryOn()}
                 completedAt={resultCompletedAt}
                 lookbook={lookbookInfo}
+                onLoadSample={handleLoadSample1}
               />
             </Panel>
           </div>
@@ -1235,7 +1464,7 @@ export default function Home() {
             <PanelHeading
               index="06 / Lookbook"
               title="Multi-outfit lookbook grid"
-              description="Completed runs grouped by garment title, with quality score, best latency, cache hits and pre-flight savings. Open any outfit in Showcase Mode."
+              description="Completed runs grouped by garment title, with quality score, best latency, cache hits and pre-flight savings. Switch between the grid and a sortable comparison matrix, and open any outfit in Showcase Mode."
             />
             <LookbookGrid
               runs={history}
@@ -1279,7 +1508,7 @@ export default function Home() {
               </button>
             ) : null}
             <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-              M017.1 · Contact sheet &amp; snapshot
+              M020.1 · Smart pre-flight &amp; demo readiness
             </p>
           </div>
         </div>
@@ -1294,8 +1523,60 @@ export default function Home() {
         lookbook={lookbookInfo}
         history={history}
         historicalEntry={showcaseEntry}
+        onStartFreshDemo={() => {
+          void handleStartFreshDemo();
+        }}
+        apiReachable={apiReachable}
+        apiMode={backendMode}
+        inputsLoaded={inputsLoaded}
+        preflightReady={preflightReady}
+        consentConfirmed={consent}
       />
       <ShortcutsModal open={shortcutsOpen} onClose={closeShortcuts} />
+      <CommandPalette
+        open={commandPaletteOpen}
+        onClose={closeCommandPalette}
+        backendMode={backendMode}
+        consent={consent}
+        consentCheckboxChecked={consentCheckboxChecked}
+        runs={history}
+        onRunSample={async (sampleId: string) => {
+          const sample = SAMPLE_PAIRS.find((pair) => pair.id === sampleId);
+          if (!sample) {
+            return;
+          }
+          try {
+            const [personFile, garmentFile] = await Promise.all([
+              fetchSampleBlob(sample.personSrc, sample.personFileName),
+              fetchSampleBlob(sample.garmentSrc, sample.garmentFileName),
+            ]);
+            const [personResult, garmentResult] = await Promise.all([
+              optimizeImage(personFile),
+              optimizeImage(garmentFile),
+            ]);
+            handleSampleReady({
+              person: personResult,
+              garment: garmentResult,
+              presetId: sample.presetId,
+              sampleId: sample.id,
+            });
+          } catch {
+            // Silent failure; user can try again.
+          }
+        }}
+        onRunAllSamples={runAllSamples}
+        onStartFreshDemo={() => {
+          void handleStartFreshDemo();
+        }}
+        onRunBenchmark={runBenchmark}
+        onCopySummary={handleCopySummary}
+        onCopySnapshotLink={handleCopySnapshotLink}
+        onExportHtml={() => handleExport("html")}
+        onExportJson={() => handleExport("json")}
+        onExportMarkdown={() => handleExport("md")}
+        onOpenShowcase={() => setShowcaseOpen(true)}
+        onResetStudio={handleResetStudio}
+      />
     </div>
   );
 }

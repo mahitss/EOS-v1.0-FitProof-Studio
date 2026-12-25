@@ -44,6 +44,11 @@ const SHORTCUT_ROWS: ShortcutRow[] = [
     note: "Ignored while typing in a field · only inside Showcase Mode",
     description: "Toggle presenter notes during the showcase presentation.",
   },
+  {
+    keys: ["Ctrl/Cmd", "K"],
+    note: "Ignored while typing in a field",
+    description: "Open the command palette to run actions quickly.",
+  },
 ];
 
 const FOCUSABLE_SELECTOR =

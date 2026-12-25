@@ -30,9 +30,15 @@ function initialReason(): string | null {
 
 export function BackendStatus({
   onModeChange,
+  onReachableChange,
 }: {
   /** Reports the API mode from /healthz so demo-only tools stay gated. */
   onModeChange?: (mode: ApiMode) => void;
+  /**
+   * Reports real /healthz reachability: true only after a successful health
+   * check, false when the check fails or is retried.
+   */
+  onReachableChange?: (reachable: boolean) => void;
 } = {}) {
   const [state, setState] = useState<ConnectionState>(() => {
     const reason = initialReason();
@@ -130,11 +136,13 @@ export function BackendStatus({
         if (active) {
           setState({ kind: "connected", mode: payload.mode });
           onModeChange?.(payload.mode);
+          onReachableChange?.(true);
         }
       } catch (error) {
         if (!active) {
           return;
         }
+        onReachableChange?.(false);
         const reason =
           controller.signal.aborted ||
           (error instanceof DOMException && error.name === "AbortError")
@@ -155,12 +163,13 @@ export function BackendStatus({
       clearTimers();
       controller.abort();
     };
-  }, [onModeChange, retryToken]);
+  }, [onModeChange, onReachableChange, retryToken]);
 
   function handleRetry(): void {
     if (!API_BASE_URL) {
       return;
     }
+    onReachableChange?.(false);
     setState({ kind: "checking" });
     setRetryToken((value) => value + 1);
   }
