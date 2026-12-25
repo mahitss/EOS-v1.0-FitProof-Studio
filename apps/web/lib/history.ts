@@ -1,8 +1,15 @@
 // Session run history: completed runs stored as metadata only (never images or
-// base64 bytes) in memory and localStorage. Every read is validated by runtime
-// type guards; corrupt or unexpected storage falls back to an empty history.
+// base64 bytes) in memory and safe storage (localStorage with an in-memory
+// fallback for private/blocked/full storage). Every read is validated by
+// runtime type guards; corrupt or unexpected storage falls back to an empty
+// history.
 
 import { safeHttpUrl } from "./format";
+import {
+  safeStorageGetItem,
+  safeStorageRemoveItem,
+  safeStorageSetItem,
+} from "./safe-storage";
 import { isRecord, type ApiMode, type TimingsMs } from "./types";
 
 export const RUN_HISTORY_STORAGE_KEY = "fitproof.runHistory.v1";
@@ -133,7 +140,7 @@ export function parseRunHistoryEntry(value: unknown): RunHistoryEntry | null {
   };
 }
 
-/** Parses raw localStorage JSON; corrupt payloads yield an empty history. */
+/** Parses raw stored JSON; corrupt payloads yield an empty history. */
 export function parseRunHistoryRaw(raw: string | null): RunHistoryEntry[] {
   if (raw === null) {
     return [];
@@ -158,44 +165,24 @@ export function parseRunHistoryRaw(raw: string | null): RunHistoryEntry[] {
 }
 
 export function loadRunHistory(): RunHistoryEntry[] {
-  try {
-    if (typeof window === "undefined" || !window.localStorage) {
-      return [];
-    }
-    return parseRunHistoryRaw(window.localStorage.getItem(RUN_HISTORY_STORAGE_KEY));
-  } catch {
-    return [];
-  }
+  return parseRunHistoryRaw(safeStorageGetItem(RUN_HISTORY_STORAGE_KEY));
 }
 
 export function saveRunHistory(entries: RunHistoryEntry[]): void {
+  const capped = entries.slice(0, RUN_HISTORY_LIMIT);
+  if (capped.length === 0) {
+    safeStorageRemoveItem(RUN_HISTORY_STORAGE_KEY);
+    return;
+  }
   try {
-    if (typeof window === "undefined" || !window.localStorage) {
-      return;
-    }
-    const capped = entries.slice(0, RUN_HISTORY_LIMIT);
-    if (capped.length === 0) {
-      window.localStorage.removeItem(RUN_HISTORY_STORAGE_KEY);
-      return;
-    }
-    window.localStorage.setItem(
-      RUN_HISTORY_STORAGE_KEY,
-      JSON.stringify(capped),
-    );
+    safeStorageSetItem(RUN_HISTORY_STORAGE_KEY, JSON.stringify(capped));
   } catch {
-    // Storage may be full or blocked (private mode); in-memory state still works.
+    // Serialization failed; in-memory React state still holds the history.
   }
 }
 
 export function clearRunHistory(): void {
-  try {
-    if (typeof window === "undefined" || !window.localStorage) {
-      return;
-    }
-    window.localStorage.removeItem(RUN_HISTORY_STORAGE_KEY);
-  } catch {
-    // Nothing else to clean up.
-  }
+  safeStorageRemoveItem(RUN_HISTORY_STORAGE_KEY);
 }
 
 /** Returns a newest-first list capped at RUN_HISTORY_LIMIT entries. */

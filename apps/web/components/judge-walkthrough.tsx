@@ -1,35 +1,24 @@
 "use client";
 
 import { classNames } from "@/lib/format";
+import {
+  safeStorageGetItem,
+  safeStorageRemoveItem,
+  safeStorageSetItem,
+} from "@/lib/safe-storage";
 
 export const WALKTHROUGH_DISMISSED_STORAGE_KEY =
   "fitproof_walkthrough_dismissed_v1";
 
 export function loadWalkthroughDismissed(): boolean {
-  try {
-    if (typeof window === "undefined" || !window.localStorage) {
-      return false;
-    }
-    return (
-      window.localStorage.getItem(WALKTHROUGH_DISMISSED_STORAGE_KEY) === "1"
-    );
-  } catch {
-    return false;
-  }
+  return safeStorageGetItem(WALKTHROUGH_DISMISSED_STORAGE_KEY) === "1";
 }
 
 export function saveWalkthroughDismissed(dismissed: boolean): void {
-  try {
-    if (typeof window === "undefined" || !window.localStorage) {
-      return;
-    }
-    if (dismissed) {
-      window.localStorage.setItem(WALKTHROUGH_DISMISSED_STORAGE_KEY, "1");
-    } else {
-      window.localStorage.removeItem(WALKTHROUGH_DISMISSED_STORAGE_KEY);
-    }
-  } catch {
-    // Storage may be blocked (private mode); the in-memory state still works.
+  if (dismissed) {
+    safeStorageSetItem(WALKTHROUGH_DISMISSED_STORAGE_KEY, "1");
+  } else {
+    safeStorageRemoveItem(WALKTHROUGH_DISMISSED_STORAGE_KEY);
   }
 }
 
