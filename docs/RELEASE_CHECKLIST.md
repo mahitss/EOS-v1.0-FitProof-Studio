@@ -1,72 +1,78 @@
 # FitProof Studio — Release Checklist
 
-**Milestone:** M024.1 / M025.1 — Go-live readiness  
-**Repository:** https://github.com/mahitss/EOS-v1.0-FitProof-Studio.git
+**Milestone:** M026.1 — Live production deployment  
+**Repository:** https://github.com/mahitss/EOS-v1.0-FitProof-Studio.git  
+**Live web:** https://fitproof-studio.vercel.app  
+**Live API:** https://fitproof-api-dezq.onrender.com
 
 ---
 
 ## Pre-flight (local)
 
-- [ ] `bash scripts/verify-release.sh` passes (apps/api gofmt/vet/build/test + apps/web tsc/lint/build + security audit)
-- [ ] `bash -n scripts/live-smoke.sh` reports zero syntax errors (do not hit live endpoints without the Clothsy key)
-- [ ] Working tree clean on `feat/m025-submission-pack` (or `main` after M024.2 merge)
-- [ ] No changes to `apps/api`, `apps/web`, `render.yaml`, `.github/workflows/ci.yml`, `package.json`, or lockfiles
+- [x] `bash scripts/verify-release.sh` passes (apps/api gofmt/vet/build/test + apps/web tsc/lint/build + security audit)
+- [x] `bash -n scripts/live-smoke.sh` reports zero syntax errors
+- [x] Working tree clean on `main` @ `b966ffe`
+- [x] No changes to `apps/api`, `apps/web`, `render.yaml`, `.github/workflows/ci.yml`, `package.json`, or lockfiles
 
 ---
 
-## Step 1 — Render Blueprint (API)
+## Step 1 — Render Blueprint (API) ✅
 
-Blueprint: `exs-dcjbo1on74is73b9snjg`  
-Sync: `exe-dcjbo28n74is73b9soe0`  
-URL: https://dashboard.render.com/blueprint/exs-dcjbo1on74is73b9snjg/sync/exe-dcjbo28n74is73b9soe0
+Blueprint: `exs-dcnuu08ae00c73ft5940` (`fitproof-studio`)  
+Service: `fitproof-api` (`srv-dcnuuj4ipgvc73dplsug`)  
+URL: https://dashboard.render.com/blueprint/exs-dcnuu08ae00c73ft5940/syncs  
+Branch: `main` @ `b966ffe`
 
-- [ ] Connect repository, pick branch `main` for production
-- [ ] Render reads `render.yaml`; prompts for two `sync: false` variables:
-  - `ALLOWED_ORIGIN` — leave blank until Vercel URL is known (set after Step 2)
-  - `CLOTHSY_API_KEY` — leave blank for **demo mode** initially
-- [ ] `CLOTHSY_BASE_URL` and `CREDIT_BUDGET_CAP` are preset in the Blueprint
-- [ ] Apply Blueprint; wait for first deploy to pass `/healthz`
-- [ ] Confirm: `curl https://<render-svc>.onrender.com/healthz` returns
+- [x] Connected repository `mahitss/EOS-v1.0-FitProof-Studio`, branch `main`
+- [x] Render read `render.yaml`; set `ALLOWED_ORIGIN=https://fitproof-studio.vercel.app`
+- [x] `CLOTHSY_API_KEY` left blank for **demo mode**
+- [x] `CLOTHSY_BASE_URL` and `CREDIT_BUDGET_CAP` preset by the Blueprint
+- [x] Applied Blueprint; first deploy passed `/healthz` in 47.2 s
+- [x] Confirmed: `curl https://fitproof-api-dezq.onrender.com/healthz` returns
   `{"status":"ok","service":"fitproof-api","mode":"demo"}`
-- [ ] Record the Render API URL: `https://<render-svc>.onrender.com`
 
 ---
 
-## Step 2 — Vercel (Web)
+## Step 2 — Vercel (Web) ✅
 
-- [ ] Import repo in Vercel; set **Root Directory** to `apps/web`
-- [ ] Framework: Next.js (auto-detected); Build Command `npm run build`; Node 24.x
-- [ ] Add Production environment variables:
-  - `NEXT_PUBLIC_API_URL=https://<render-svc>.onrender.com` (no trailing slash)
-  - `NEXT_PUBLIC_SITE_URL=https://<vercel-app>.vercel.app` (no trailing slash)
-- [ ] Do **not** add `CLOTHSY_API_KEY` to Vercel (server-only secret)
-- [ ] Deploy to Production; record the Vercel URL
+Project: `fitproof-studio` (`prj_cVY5QTWkgC3SXZiKNXtEzjpcIi5Y`)  
+Production URL: https://fitproof-studio.vercel.app
 
----
-
-## Step 3 — CORS lock
-
-- [ ] In Render → `fitproof-api` → **Environment**, set `ALLOWED_ORIGIN` to the exact Vercel production origin (no trailing slash/path)
-- [ ] Save so the API redeploys
-- [ ] Confirm browser requests no longer fail CORS
+- [x] Set **Root Directory** to `apps/web`
+- [x] Framework: Next.js; Node 24.x
+- [x] Production + Preview env vars:
+  - `NEXT_PUBLIC_API_URL=https://fitproof-api-dezq.onrender.com`
+  - `NEXT_PUBLIC_SITE_URL=https://fitproof-studio.vercel.app`
+- [x] Did **not** add `CLOTHSY_API_KEY` to Vercel (server-only secret)
+- [x] Deployed to Production
 
 ---
 
-## Step 4 — Verify demo mode
+## Step 3 — CORS lock ✅
 
-- [ ] Open the Vercel URL; header badge reads **Connected · demo**
-- [ ] `curl https://<render-svc>.onrender.com/healthz` → `"mode":"demo"`
-- [ ] Run a demo try-on: upload images, tick 18+ consent, Generate → `is_demo: true`, empty `result_url`
+- [x] `ALLOWED_ORIGIN=https://fitproof-studio.vercel.app` on Render `fitproof-api`
+- [x] Verified: `curl -H "Origin: https://fitproof-studio.vercel.app" https://fitproof-api-dezq.onrender.com/healthz`
+  returns `access-control-allow-origin: https://fitproof-studio.vercel.app`
 
 ---
 
-## Step 5 — Flip to live mode (when Clothsy key arrives)
+## Step 4 — Verify demo mode ✅
+
+- [x] `/healthz` → `"mode":"demo"`; `/api/stats` → `mode: "demo"`
+- [x] `bash scripts/live-smoke.sh` (`ALLOW_DEMO=1`) cold run: `906 ms`, `cache_hit: false`, `credits_used: 1`, `is_demo: true`, empty `result_url`
+- [x] Identical repeat: `0 ms`, `cache_hit: true`, `credits_used: 0`
+- [x] `/opengraph-image` and `/twitter-image` → HTTP 200 `image/png` 1200×630 (63,337 bytes)
+- [x] `canonical`, `og:url`, `og:image`, `twitter:image`, `robots.txt`, and `sitemap.xml` resolve to `https://fitproof-studio.vercel.app`
+
+---
+
+## Step 5 — Flip to live mode (when Clothsy key arrives) ⏳
 
 - [ ] In Render → `fitproof-api` → **Environment**, set `CLOTHSY_API_KEY` = the real key
-- [ ] Save/redeploy; confirm `curl .../healthz` → `"mode":"live"` (only the mode shown, never the key)
-- [ ] Run `bash scripts/live-smoke.sh` with `API_URL`, `PERSON_IMG`, `GARMENT_IMG`, `TITLE`
+- [ ] Save/redeploy; confirm `curl https://fitproof-api-dezq.onrender.com/healthz` → `"mode":"live"` (only the mode shown, never the key)
+- [ ] Run `bash scripts/live-smoke.sh` with `API_URL=https://fitproof-api-dezq.onrender.com`, `PERSON_IMG`, `GARMENT_IMG`, `TITLE` (no `ALLOW_DEMO`)
 - [ ] Expect `is_demo: false`, non-empty `result_url`, `credits_used: 1`, exit 0
-- [ ] Check `curl .../api/stats` → `live_runs` incremented, `mode: "live"`
+- [ ] Check `curl https://fitproof-api-dezq.onrender.com/api/stats` → `live_runs` incremented, `mode: "live"`
 
 ---
 
@@ -76,5 +82,3 @@ URL: https://dashboard.render.com/blueprint/exs-dcjbo1on74is73b9snjg/sync/exe-dc
 - `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_SITE_URL` are public; everything else stays server-side
 - 18+ consent is manual, never auto-checked
 - Demo mode never fabricates results (`is_demo: true`, empty `result_url`)
-
----

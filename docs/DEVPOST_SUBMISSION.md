@@ -2,7 +2,7 @@
 
 **Track:** Try-On Commerce — HackTheFashion Global'26  
 **Repository:** https://github.com/mahitss/EOS-v1.0-FitProof-Studio.git  
-**Demo:** Live at [Vercel URL placeholder] / API at [Render URL placeholder]
+**Demo:** Live at https://fitproof-studio.vercel.app / API at https://fitproof-api-dezq.onrender.com
 
 ---
 
@@ -82,11 +82,26 @@ Clothsy API (live mode only)
 
 ## Links
 
-- **Live demo (Vercel):** [Vercel production URL — placeholder]
-- **API health check:** [Render `https://<svc>.onrender.com/healthz` — placeholder]
+- **Live demo (Vercel):** https://fitproof-studio.vercel.app
+- **API health check:** https://fitproof-api-dezq.onrender.com/healthz
 - **Repository:** https://github.com/mahitss/EOS-v1.0-FitProof-Studio.git
 - **Devpost submission:** [placeholder]
 
-> Replace the placeholder URLs above with your live Render and Vercel URLs before submitting.
+## Measured Production Verification
+
+Verified on 2026-12-26 against the live Render + Vercel deployment (API in demo mode; `CLOTHSY_API_KEY` not yet active):
+
+- `GET https://fitproof-api-dezq.onrender.com/healthz` → HTTP 200
+  `{"status":"ok","service":"fitproof-api","mode":"demo"}`
+- `GET https://fitproof-studio.vercel.app/opengraph-image` and `/twitter-image` → HTTP 200 `image/png`, 1200×630, 63,337 bytes each
+- `<link rel="canonical" href="https://fitproof-studio.vercel.app"/>` and `og:url` = `https://fitproof-studio.vercel.app`; `og:image` = `https://fitproof-studio.vercel.app/opengraph-image?...`; `twitter:card` = `summary_large_image`; `twitter:image` = `https://fitproof-studio.vercel.app/twitter-image?...`
+- `/robots.txt` → `Sitemap: https://fitproof-studio.vercel.app/sitemap.xml`; `/sitemap.xml` → `<loc>https://fitproof-studio.vercel.app/</loc>`
+- CORS: `access-control-allow-origin: https://fitproof-studio.vercel.app` on `/healthz`
+- `bash scripts/live-smoke.sh` (demo mode, `ALLOW_DEMO=1`):
+  - Cold run: `cache_hit: false`, `timings_ms.total: 906`, `upload: 180`, `generation: 471`, `credits_used: 1`, `is_demo: true`, empty `result_url`
+  - Identical repeat: `cache_hit: true`, `timings_ms.total: 0`, `credits_used: 0`
+- `/api/stats` after both runs: `{"total_requests":2,"cache_hits":1,"live_runs":0,"demo_runs":1,"credits_used":1,"credits_remaining":99,"avg_total_ms":453,"avg_upload_ms":180,"avg_generation_ms":471,"avg_client_preflight_ms":0,"mode":"demo"}`
+
+> Live Clothsy mode has not been verified yet: `CLOTHSY_API_KEY` is blank on Render. Replace the Devpost submission link placeholder when published, and rerun `bash scripts/live-smoke.sh` without `ALLOW_DEMO=1` after setting the key.
 
 ---

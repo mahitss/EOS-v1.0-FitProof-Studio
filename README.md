@@ -535,7 +535,7 @@ same Node major.
 Deploy in this order so each side knows the other's URL:
 
 1. Deploy the API to Render (below) and note its public URL
-   (`https://<your-render-service>.onrender.com`).
+   (`https://fitproof-api-dezq.onrender.com`).
 2. Deploy the web app to Vercel (below) with `NEXT_PUBLIC_API_URL` set to that API URL.
 3. Set `ALLOWED_ORIGIN` on Render to the exact Vercel production origin and redeploy.
 4. Verify `/healthz` from the API and open the Vercel URL.
@@ -572,7 +572,7 @@ service, `fitproof-api`:
    `CREDIT_BUDGET_CAP` (`100`) are preset in the Blueprint. Do not set `PORT`; Render
    injects it.
 4. Apply the Blueprint and wait for the first deploy to pass its `/healthz` check.
-5. Confirm: `curl https://<your-render-service>.onrender.com/healthz` returns
+5. Confirm: `curl https://fitproof-api-dezq.onrender.com/healthz` returns
    `{"status":"ok","service":"fitproof-api","mode":"demo"}` (or `"live"` once a key is
    set). To switch modes later, edit `CLOTHSY_API_KEY` in the service's **Environment**
    tab and save (Render redeploys).
@@ -605,10 +605,10 @@ No `vercel.json` is needed; Next.js 16 is auto-detected. Step by step:
    **24.x** (forced by `engines.node` in `apps/web/package.json`).
 4. Under **Environment Variables**, add for Production (and Preview if you want preview
    deploys to work):
-   - `NEXT_PUBLIC_API_URL=https://<your-render-service>.onrender.com` — the public API
+   - `NEXT_PUBLIC_API_URL=https://fitproof-api-dezq.onrender.com` — the public API
      base URL, with no trailing slash. It is inlined into the browser bundle at build
      time, so changing it requires a redeploy.
-   - `NEXT_PUBLIC_SITE_URL=https://<your-vercel-app>.vercel.app` — the public web origin,
+   - `NEXT_PUBLIC_SITE_URL=https://fitproof-studio.vercel.app` — the public web origin,
      no trailing slash. Used for canonical URL, OG/Twitter image URLs, `robots.txt`
      sitemap reference, and `sitemap.xml`. You can set this after the first deploy once
      you know the Vercel URL, then redeploy.
@@ -655,7 +655,7 @@ Once the Clothsy API key is available:
    `CLOTHSY_API_KEY` = the real key (keep `CLOTHSY_BASE_URL` at
    `https://api.clothsyai.fabricvton.com/api/v1`), then save/redeploy. Never put the key
    in `apps/web`, Vercel, `.env.example`, a shell script, or git.
-2. **Confirm live mode.** `curl https://<your-render-service>.onrender.com/healthz`
+2. **Confirm live mode.** `curl https://fitproof-api-dezq.onrender.com/healthz`
    must return `"mode":"live"` (only the mode is shown, never the key).
 3. **Run the live smoke test** from the repository root. It sends raw images (the
    browser pre-flight optimizer is not involved), posts with `consent=true` to
@@ -663,7 +663,7 @@ Once the Clothsy API key is available:
    telemetry, and exits non-zero on any failure:
 
    ```bash
-   API_URL=https://<your-render-service>.onrender.com \
+   API_URL=https://fitproof-api-dezq.onrender.com \
    PERSON_IMG=/absolute/path/to/person.jpg \
    GARMENT_IMG=/absolute/path/to/garment.png \
    TITLE="Live smoke test linen midi dress" \
@@ -685,7 +685,7 @@ Once the Clothsy API key is available:
    `3` API completed in demo mode (`CLOTHSY_API_KEY` not active), `4` stream ended
    without a terminal event, `5` HTTP/transport/protocol failure, `64` usage/input
    error. The script never reads or sends `CLOTHSY_API_KEY`.
-4. **Check telemetry.** `curl https://<your-render-service>.onrender.com/api/stats`
+4. **Check telemetry.** `curl https://fitproof-api-dezq.onrender.com/api/stats`
    should show `live_runs` incremented, `demo_runs` unchanged, `credits_used: 1` (or
    `0` for a cache hit), and `mode: "live"`.
 5. **Check the studio.** Open the Vercel URL in a browser, upload the same photos, build
