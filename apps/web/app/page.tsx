@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { BackendStatus } from "@/components/backend-status";
 import {
   JudgeWalkthrough,
@@ -62,6 +68,14 @@ import {
 import { buildSnapshotHash } from "@/lib/snapshot";
 
 const BENCHMARK_PASSES = 3;
+
+type StudioTab = "result" | "lookbook" | "history";
+
+const STUDIO_TABS: readonly { id: StudioTab; label: string }[] = [
+  { id: "result", label: "Result" },
+  { id: "lookbook", label: "Lookbook" },
+  { id: "history", label: "History & Cache" },
+];
 
 type TryOnAttemptOutcome =
   | { kind: "complete"; entry: RunHistoryEntry }
@@ -181,6 +195,19 @@ export default function Home() {
   const handleStatsLiveChange = useCallback((live: boolean) => {
     setStatsLive(live);
   }, []);
+  const [statsSummary, setStatsSummary] = useState<{
+    avgTotalMs: number | null;
+    mode: ApiMode | null;
+    cacheHits: number;
+  }>({ avgTotalMs: null, mode: null, cacheHits: 0 });
+  const handleStatsSnapshotChange = useCallback(
+    (snapshot: { avgTotalMs: number; mode: ApiMode; cacheHits: number }) => {
+      setStatsSummary(snapshot);
+    },
+    [],
+  );
+  const [underHoodOpen, setUnderHoodOpen] = useState(false);
+  const [studioTab, setStudioTab] = useState<StudioTab>("result");
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -1096,6 +1123,41 @@ export default function Home() {
     abortRef.current?.abort();
   }
 
+  function handleStudioTabKeyDown(
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ): void {
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") {
+      nextIndex = (index + 1) % STUDIO_TABS.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (index - 1 + STUDIO_TABS.length) % STUDIO_TABS.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = STUDIO_TABS.length - 1;
+    }
+    if (nextIndex === null) {
+      return;
+    }
+    event.preventDefault();
+    const next = STUDIO_TABS[nextIndex];
+    setStudioTab(next.id);
+    document.getElementById(`studio-tab-${next.id}`)?.focus();
+  }
+
+  const hoodAvgLabel =
+    statsSummary.avgTotalMs !== null
+      ? `${Math.round(statsSummary.avgTotalMs)}ms avg`
+      : "live telemetry";
+  const hoodModeLabel =
+    statsSummary.mode === "live"
+      ? "Live"
+      : statsSummary.mode === "demo"
+        ? "Demo"
+        : "API";
+  const hoodSummary = `Go SSE · SHA Cache · ${hoodAvgLabel} · ${hoodModeLabel}`;
+
   return (
     <div id="top" className="min-h-full bg-ink text-paper">
       <header className="border-b border-paper/10">
@@ -1206,7 +1268,7 @@ export default function Home() {
         className="focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-acid"
       >
         {!walkthroughDismissed ? (
-          <div className="mx-auto max-w-7xl px-5 pt-6 sm:px-8">
+          <div className="mx-auto max-w-7xl px-5 pt-3 sm:px-8">
             <JudgeWalkthrough
               sampleReady={person !== null && garment !== null}
               consentConfirmed={consent}
@@ -1215,45 +1277,30 @@ export default function Home() {
             />
           </div>
         ) : null}
-        <section className="mx-auto max-w-7xl px-5 pb-10 pt-10 sm:px-8 sm:pt-14">
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:items-end">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.26em] text-paper/45">
-                HackTheFashion &apos;26{" "}
-                <span className="text-paper/25">/</span> Track: Try-On Commerce
-              </p>
-              <h1 className="mt-5 max-w-3xl font-display text-5xl leading-[0.92] tracking-[-0.02em] text-paper sm:text-7xl">
-                The fit check, <span className="italic text-acid">before</span>{" "}
-                the checkout.
-              </h1>
-            </div>
-            <div className="lg:pb-1">
-              <p className="max-w-md text-sm leading-6 text-paper/60 sm:text-base sm:leading-7">
-                FitProof pre-flights both photos in your browser — EXIF stripped
-                when re-encoded, metadata-free originals kept as-is, always
-                under 4 MB — then streams the try-on pipeline live with real
-                credit, cache and latency telemetry.
-              </p>
-            </div>
-          </div>
 
-          <div className="mt-10">
-            <StatsStrip
-              refreshToken={statsRefreshToken}
-              runs={history}
-              onModeChange={setBackendMode}
-              onStatsLiveChange={handleStatsLiveChange}
-            />
-          </div>
+        <section className="mx-auto max-w-7xl px-5 pb-4 pt-5 sm:px-8 sm:pt-7">
+          <p className="font-mono text-[10px] uppercase tracking-[0.26em] text-paper/45">
+            FitProof Studio{" "}
+            <span className="text-paper/25">/</span> HackTheFashion &apos;26 ·
+            Try-On Commerce
+          </p>
+          <h1 className="mt-2 font-display text-4xl leading-[0.98] tracking-[-0.02em] text-paper sm:text-5xl">
+            Try it on <span className="italic text-acid">before</span> you check
+            out.
+          </h1>
+          <p className="mt-2 max-w-xl text-xs leading-5 text-paper/55 sm:text-sm">
+            Two photos, browser pre-flight, live SSE — honest demo or Clothsy
+            preview.
+          </p>
         </section>
 
         {run.status !== "complete" ? (
-          <div className="mx-auto max-w-7xl px-5 pb-6 sm:px-8">
+          <div className="mx-auto max-w-7xl px-5 pb-4 sm:px-8">
             <div
               data-quick-start="true"
               role="region"
               aria-label="Quick start"
-              className="flex flex-wrap items-center gap-2 rounded-lg border border-paper/10 bg-paper/[0.025] px-3 py-2 sm:flex-nowrap sm:gap-2.5"
+              className="flex flex-wrap items-center gap-2 rounded-lg border border-paper/10 bg-paper/[0.025] px-3 py-1.5 sm:flex-nowrap sm:gap-2.5"
             >
               <span className="hidden font-mono text-[9px] uppercase tracking-[0.2em] text-paper/40 sm:inline">
                 Quick start
@@ -1310,17 +1357,16 @@ export default function Home() {
           </div>
         ) : null}
 
-        <div className="mx-auto max-w-7xl px-5 pb-10 sm:px-8">
-          <ArchitectureFlow />
-        </div>
-
-        <div className="mx-auto grid max-w-7xl gap-6 px-5 pb-10 sm:px-8 lg:grid-cols-12 lg:items-start">
-          <div className="flex flex-col gap-6 lg:col-span-5">
+        <div
+          data-studio-workspace="true"
+          className="mx-auto grid max-w-7xl gap-5 px-5 pb-8 sm:px-8 lg:grid-cols-12 lg:items-start"
+        >
+          <div className="lg:col-span-5">
             <Panel>
               <PanelHeading
-                index="01 / Inputs"
-                title="Two photos, optimized first"
-                description="Start with a local sample pair or add your own photos. Everything is processed locally before upload — already small, metadata-free files are kept as-is; anything else is re-encoded through a canvas, which strips EXIF/GPS metadata and enforces the API's limits."
+                index="01 / Studio"
+                title="Create your preview"
+                compact
                 action={
                   <button
                     type="button"
@@ -1344,14 +1390,15 @@ export default function Home() {
                   initialSampleId={deepLinkSampleId}
                   activeSampleId={activeSampleId}
                   activePresetId={activePresetId}
+                  compact
                 />
-                <div className="grid gap-4 p-5 sm:p-6">
+                <div className="grid gap-3 px-4 pb-3 sm:grid-cols-2">
                   <UploadCard
                     key={`person-upload-${studioResetToken}`}
                     fieldId="person-image"
                     index="1A"
                     label="Person photo"
-                    hint="A clear, front-facing photo of the adult who consented."
+                    hint="Front-facing, good light"
                     value={person}
                     onChange={handlePersonChange}
                     disabled={busy}
@@ -1361,65 +1408,29 @@ export default function Home() {
                     fieldId="garment-image"
                     index="1B"
                     label="Garment photo"
-                    hint="A flat-lay, hanger or on-model shot of the piece to try on."
+                    hint="Flat-lay or on-model"
                     value={garment}
                     onChange={handleGarmentChange}
                     disabled={busy}
                   />
-                  <PrivacyProof
-                    personOptimized={person !== null}
-                    garmentOptimized={garment !== null}
-                    person={person}
-                    garment={garment}
-                  />
                 </div>
               </StudioErrorBoundary>
-            </Panel>
-
-            <Panel>
-              <PanelHeading
-                index="02 / Title"
-                title="Name the garment"
-                description="Start from a preset or build with guided fields. The live quality score is advisory only; 3–120 plain-text characters still governs submission."
-              />
-              <StudioErrorBoundary
-                section="Garment title builder"
-                onResetStudio={handleResetStudio}
-                resetKeys={[studioResetToken]}
-              >
-                <TitleBuilder
-                  key={
-                    titlePresetSeed === null
-                      ? `title-builder-${studioResetToken}`
-                      : `${titlePresetSeed.id}-${titlePresetSeed.token}-${studioResetToken}`
-                  }
-                  title={title}
-                  onChange={setTitle}
-                  disabled={busy}
-                  initialPresetId={titlePresetSeed?.id ?? null}
-                  onPresetChange={handlePresetChange}
-                />
-              </StudioErrorBoundary>
-            </Panel>
-
-            <Panel>
-              <PanelHeading index="03 / Consent & run" title="Confirm, then generate" />
               <StudioErrorBoundary
                 section="Consent & run controls"
                 onResetStudio={handleResetStudio}
                 resetKeys={[studioResetToken]}
               >
-                <div className="space-y-4 p-5 sm:p-6">
+                <div className="space-y-3 p-4">
                   <label
                     className={classNames(
-                      "flex cursor-pointer items-start gap-3 rounded-md border p-4 transition-colors",
+                      "flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5 transition-colors",
                       consent
                         ? "border-acid/45 bg-acid/[0.05]"
                         : "border-paper/12 bg-ink hover:border-paper/25",
                       busy && "cursor-not-allowed opacity-60",
                     )}
                   >
-                    <span className="relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center">
+                    <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
                       <input
                         type="checkbox"
                         data-consent="true"
@@ -1443,15 +1454,9 @@ export default function Home() {
                         />
                       </svg>
                     </span>
-                    <span>
-                      <span className="block text-sm font-medium leading-5 text-paper">
-                        I confirm the person in this photo is 18 or older and has
-                        consented to this AI try-on preview.
-                      </span>
-                      <span className="mt-1 block text-xs leading-5 text-paper/45">
-                        Required before generation. Consent is cleared if you
-                        replace or remove the person photo.
-                      </span>
+                    <span className="min-w-0 text-xs leading-5 text-paper/80">
+                      I confirm the person is 18+ and consents to this AI try-on
+                      preview.
                     </span>
                   </label>
 
@@ -1472,7 +1477,7 @@ export default function Home() {
                       onClick={() => void runTryOn()}
                       disabled={!canGenerate}
                       className={classNames(
-                        "inline-flex h-12 items-center justify-center gap-2 rounded-sm px-6 font-mono text-xs font-semibold uppercase tracking-[0.2em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid disabled:cursor-not-allowed",
+                        "inline-flex h-11 items-center justify-center gap-2 rounded-sm px-5 font-mono text-xs font-semibold uppercase tracking-[0.18em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid disabled:cursor-not-allowed",
                         streaming
                           ? "cursor-wait bg-paper/10 text-paper/80"
                           : "bg-acid text-ink hover:bg-paper disabled:bg-paper/10 disabled:text-paper/30",
@@ -1496,14 +1501,11 @@ export default function Home() {
                       <button
                         type="button"
                         onClick={handleCancel}
-                        className="inline-flex h-12 items-center rounded-sm border border-coral/45 px-5 font-mono text-xs uppercase tracking-[0.18em] text-coral transition-colors hover:bg-coral/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral"
+                        className="inline-flex h-11 items-center rounded-sm border border-coral/45 px-4 font-mono text-xs uppercase tracking-[0.18em] text-coral transition-colors hover:bg-coral/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral"
                       >
                         Cancel run
                       </button>
                     ) : null}
-                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-paper/35">
-                      Shortcut: Ctrl+Enter / ⌘+Enter · ? Help
-                    </span>
                   </div>
 
                   {!busy && missing.length > 0 ? (
@@ -1513,21 +1515,50 @@ export default function Home() {
                   ) : null}
                   {run.status === "complete" && !benchmark.running ? (
                     <p className="text-xs leading-5 text-paper/45">
-                      Last run finished. Click Generate again on unchanged inputs
-                      to exercise the SHA-256 cache (0 credits on a hit).
+                      Click Generate again on unchanged inputs to exercise the
+                      SHA-256 cache (0 credits on a hit).
                     </p>
                   ) : null}
                 </div>
               </StudioErrorBoundary>
+
+              <div className="border-t border-paper/10">
+                <StudioErrorBoundary
+                  section="Garment title builder"
+                  onResetStudio={handleResetStudio}
+                  resetKeys={[studioResetToken]}
+                >
+                  <TitleBuilder
+                    key={
+                      titlePresetSeed === null
+                        ? `title-builder-${studioResetToken}`
+                        : `${titlePresetSeed.id}-${titlePresetSeed.token}-${studioResetToken}`
+                    }
+                    title={title}
+                    onChange={setTitle}
+                    disabled={busy}
+                    initialPresetId={titlePresetSeed?.id ?? null}
+                    onPresetChange={handlePresetChange}
+                  />
+                </StudioErrorBoundary>
+              </div>
+              <div className="border-t border-paper/10 px-4 py-3">
+                <PrivacyProof
+                  personOptimized={person !== null}
+                  garmentOptimized={garment !== null}
+                  person={person}
+                  garment={garment}
+                />
+              </div>
             </Panel>
           </div>
 
           <div className="lg:sticky lg:top-6 lg:col-span-7">
             <Panel>
               <PanelHeading
-                index="04 / Live run"
-                title="Pipeline telemetry & preview"
-                description="Stage-by-stage SSE events, latency breakdown and the result or honest demo state."
+                index="02 / Live run"
+                title="Pipeline & preview"
+                compact
                 action={<RunStatusPill status={run.status} />}
               />
               <StudioErrorBoundary
@@ -1549,67 +1580,174 @@ export default function Home() {
           </div>
         </div>
 
-        <section className="mx-auto max-w-7xl px-5 pb-20 sm:px-8">
-          <Panel>
-            <PanelHeading
-              index="05 / History"
-              title="Run history & A/B compare"
-              description="Completed runs from this browser session, stored as metadata only (never photos or image bytes). Select any two runs to compare, or export an honest JSON, Markdown or printable HTML benchmark report."
-            />
-            <StudioErrorBoundary
-              section="Run history & audit exports"
-              onResetStudio={handleResetStudio}
-              resetKeys={[studioResetToken]}
+        <section
+          data-under-the-hood="true"
+          className="mx-auto max-w-7xl px-5 pb-6 sm:px-8"
+        >
+          <div className="overflow-hidden rounded-lg border border-paper/12 bg-ink-2">
+            <button
+              type="button"
+              data-under-the-hood-toggle="true"
+              aria-expanded={underHoodOpen}
+              aria-controls="under-the-hood-panel"
+              onClick={() => setUnderHoodOpen((open) => !open)}
+              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper/[0.03] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-acid"
             >
-              <RunHistory
-                runs={history}
-                onClear={handleClearHistory}
-                benchmark={benchmarkControl}
-                onRunBenchmark={() => void runBenchmark()}
-              />
-            </StudioErrorBoundary>
-          </Panel>
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-paper/70">
+                  Under the Hood
+                </span>
+                <span
+                  data-hood-summary="true"
+                  className="truncate font-mono text-[10px] tracking-[0.06em] text-paper/40"
+                >
+                  {hoodSummary}
+                </span>
+              </span>
+              <span
+                aria-hidden="true"
+                className={classNames(
+                  "shrink-0 font-mono text-xs text-paper/45 transition-transform duration-300",
+                  underHoodOpen && "rotate-180",
+                )}
+              >
+                ▾
+              </span>
+            </button>
+            <div
+              id="under-the-hood-panel"
+              data-under-the-hood-panel="true"
+              inert={!underHoodOpen}
+              className={classNames(
+                "studio-collapse",
+                underHoodOpen
+                  ? "grid-rows-[1fr] opacity-100"
+                  : "grid-rows-[0fr] opacity-0",
+              )}
+            >
+              <div className="studio-collapse-inner">
+                <div className="border-t border-paper/10 px-4 py-4">
+                  <StatsStrip
+                    refreshToken={statsRefreshToken}
+                    runs={history}
+                    onModeChange={setBackendMode}
+                    onStatsLiveChange={handleStatsLiveChange}
+                    onStatsSnapshotChange={handleStatsSnapshotChange}
+                  />
+                  <div className="mt-4">
+                    <ArchitectureFlow />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
 
-        <section className="mx-auto max-w-7xl px-5 pb-20 sm:px-8">
-          <Panel>
-            <PanelHeading
-              index="06 / Lookbook"
-              title="Multi-outfit lookbook grid"
-              description="Completed runs grouped by garment title, with quality score, best latency, cache hits and pre-flight savings. Switch between the grid and a sortable comparison matrix, and open any outfit in Showcase Mode."
-            />
-            <StudioErrorBoundary
-              section="Lookbook grid & comparison matrix"
-              onResetStudio={handleResetStudio}
-              resetKeys={[studioResetToken]}
-            >
-              <LookbookGrid
-                runs={history}
-                backendMode={backendMode}
-                consent={consent}
-                consentCheckboxChecked={consentCheckboxChecked}
-                onRunAllSamples={runAllSamples}
-                onOpenShowcase={handleOpenShowcase}
-              />
-            </StudioErrorBoundary>
-          </Panel>
-        </section>
+        <section
+          data-studio-tabs="true"
+          className="mx-auto max-w-7xl px-5 pb-20 sm:px-8"
+        >
+          <div
+            role="tablist"
+            aria-label="Studio views"
+            className="flex items-center gap-1 border-b border-paper/10"
+          >
+            {STUDIO_TABS.map((tab, index) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                id={`studio-tab-${tab.id}`}
+                data-studio-tab={tab.id}
+                aria-selected={studioTab === tab.id}
+                aria-controls={`studio-panel-${tab.id}`}
+                tabIndex={studioTab === tab.id ? 0 : -1}
+                onClick={() => setStudioTab(tab.id)}
+                onKeyDown={(event) =>
+                  handleStudioTabKeyDown(event, index)
+                }
+                className={classNames(
+                  "relative inline-flex h-10 items-center rounded-t-sm px-3.5 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-acid",
+                  studioTab === tab.id
+                    ? "text-acid after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-acid"
+                    : "text-paper/45 hover:text-paper/80",
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
 
-        <section className="mx-auto max-w-7xl px-5 pb-20 sm:px-8">
-          <Panel>
-            <PanelHeading
-              index="07 / Cache ledger"
-              title="Session cache ledger"
-              description="Cache hits and estimated savings grouped by garment, derived strictly from recorded session history."
-            />
-            <StudioErrorBoundary
-              section="Session cache ledger"
-              onResetStudio={handleResetStudio}
-              resetKeys={[studioResetToken]}
-            >
-              <CacheLedger runs={history} />
-            </StudioErrorBoundary>
-          </Panel>
+          <div
+            role="tabpanel"
+            id={`studio-panel-${studioTab}`}
+            aria-labelledby={`studio-tab-${studioTab}`}
+            data-studio-tab-panel={studioTab}
+            className="studio-tab-panel pt-5"
+          >
+            {studioTab === "result" ? (
+              <Panel>
+                <PanelHeading
+                  index="03 / Results"
+                  title="Run history & A/B compare"
+                  description="Completed runs from this browser session (metadata only), with comparison, benchmark and honest JSON/Markdown/HTML exports."
+                />
+                <StudioErrorBoundary
+                  section="Run history & audit exports"
+                  onResetStudio={handleResetStudio}
+                  resetKeys={[studioResetToken]}
+                >
+                  <RunHistory
+                    runs={history}
+                    onClear={handleClearHistory}
+                    benchmark={benchmarkControl}
+                    onRunBenchmark={() => void runBenchmark()}
+                  />
+                </StudioErrorBoundary>
+              </Panel>
+            ) : null}
+
+            {studioTab === "lookbook" ? (
+              <Panel>
+                <PanelHeading
+                  index="04 / Lookbook"
+                  title="Multi-outfit lookbook"
+                  description="Completed runs grouped by garment, with grid/matrix views, contact sheet PNG and Showcase Mode."
+                />
+                <StudioErrorBoundary
+                  section="Lookbook grid & comparison matrix"
+                  onResetStudio={handleResetStudio}
+                  resetKeys={[studioResetToken]}
+                >
+                  <LookbookGrid
+                    runs={history}
+                    backendMode={backendMode}
+                    consent={consent}
+                    consentCheckboxChecked={consentCheckboxChecked}
+                    onRunAllSamples={runAllSamples}
+                    onOpenShowcase={handleOpenShowcase}
+                  />
+                </StudioErrorBoundary>
+              </Panel>
+            ) : null}
+
+            {studioTab === "history" ? (
+              <Panel>
+                <PanelHeading
+                  index="05 / History & Cache"
+                  title="Session cache ledger"
+                  description="Cache hits and estimated savings by garment, derived strictly from recorded session history."
+                />
+                <StudioErrorBoundary
+                  section="Session cache ledger"
+                  onResetStudio={handleResetStudio}
+                  resetKeys={[studioResetToken]}
+                >
+                  <CacheLedger runs={history} />
+                </StudioErrorBoundary>
+              </Panel>
+            ) : null}
+          </div>
         </section>
       </main>
 
@@ -1632,7 +1770,7 @@ export default function Home() {
               </button>
             ) : null}
             <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-              M023.1 · Cold-start timer, quick-start strip &amp; landmarks
+              M028.1 · Editorial minimalism, above-the-fold studio &amp; smooth transitions
             </p>
           </div>
         </div>

@@ -57,19 +57,31 @@ export function PanelHeading({
   title,
   description,
   action,
+  compact = false,
 }: {
   index: string;
   title: string;
   description?: string;
   action?: ReactNode;
+  compact?: boolean;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-paper/10 px-5 py-4 sm:px-6">
+    <div
+      className={classNames(
+        "flex flex-wrap items-start justify-between gap-3 border-b border-paper/10",
+        compact ? "px-4 py-2.5" : "px-5 py-4 sm:px-6",
+      )}
+    >
       <div className="min-w-0">
         <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-paper/40">
           {index}
         </p>
-        <h2 className="mt-1 font-display text-xl leading-tight text-paper sm:text-2xl">
+        <h2
+          className={classNames(
+            "font-display leading-tight text-paper",
+            compact ? "mt-0.5 text-lg" : "mt-1 text-xl sm:text-2xl",
+          )}
+        >
           {title}
         </h2>
         {description ? (

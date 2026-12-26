@@ -16,6 +16,7 @@ import {
 import { classNames, formatBytes } from "@/lib/format";
 import { useObjectUrl } from "@/lib/use-object-url";
 import { Badge } from "@/components/ui";
+import { FadeImage } from "@/components/fade-image";
 
 type UploadCardProps = {
   fieldId: string;
@@ -171,23 +172,23 @@ export function UploadCard({
           : "JPEG";
 
   return (
-    <div className="rounded-lg border border-paper/12 bg-ink-2 p-4 sm:p-5">
-      <div className="flex items-baseline justify-between gap-3">
+    <div className="studio-card rounded-lg border border-paper/12 bg-ink-2 p-3.5 sm:p-4">
+      <div className="flex items-baseline justify-between gap-2">
         <div className="min-w-0">
           <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-paper/45">
             <span className="text-acid">{index}</span> · {label}
           </p>
-          <p className="mt-1 text-sm leading-5 text-paper/55">{hint}</p>
+          <p className="mt-0.5 truncate text-xs leading-5 text-paper/55">{hint}</p>
         </div>
         {value !== null ? <Badge tone="outline">{outputLabel}</Badge> : null}
       </div>
 
-      <div className="mt-4">
+      <div className="mt-3">
         {busy ? (
           <div
             role="status"
             aria-live="polite"
-            className="flex min-h-[132px] flex-col items-center justify-center gap-2 rounded-md border border-dashed border-acid/40 bg-acid/[0.04] px-4 py-5 text-center"
+            className="flex aspect-[4/3] min-h-[112px] flex-col items-center justify-center gap-2 rounded-md border border-dashed border-acid/40 bg-acid/[0.04] px-4 py-3 text-center"
           >
             <span
               aria-hidden="true"
@@ -204,8 +205,7 @@ export function UploadCard({
           <div className="grid gap-4 sm:grid-cols-[7rem_minmax(0,1fr)]">
             <div className="relative aspect-[4/5] overflow-hidden rounded-md border border-paper/12 bg-ink-3">
               {previewUrl !== null ? (
-                // eslint-disable-next-line @next/next/no-img-element -- local blob preview is not compatible with next/image optimization
-                <img
+                <FadeImage
                   src={previewUrl}
                   alt={`${label} pre-flight preview`}
                   className="h-full w-full object-contain"
@@ -295,7 +295,7 @@ export function UploadCard({
             }}
             onDrop={handleDrop}
             className={classNames(
-              "relative flex min-h-[132px] flex-col items-center justify-center gap-1.5 rounded-md border border-dashed px-4 py-5 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-acid",
+              "relative flex aspect-[4/3] min-h-[112px] flex-col items-center justify-center gap-1.5 rounded-md border border-dashed px-3 py-3 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-acid",
               dragging
                 ? "border-acid bg-acid/[0.06]"
                 : "border-paper/20 bg-paper/[0.02] hover:border-paper/40",
@@ -326,11 +326,11 @@ export function UploadCard({
               <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" strokeLinecap="round" strokeLinejoin="round" />
               <path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" strokeLinecap="round" />
             </svg>
-            <p className="text-sm text-paper/75">
-              {dragging ? "Drop to optimize" : "Drop a JPEG or PNG here, or browse"}
+            <p className="text-xs text-paper/75">
+              {dragging ? "Drop to optimize" : "Drop image or browse"}
             </p>
-            <p id={`${fieldId}-help`} className="font-mono text-[10px] leading-4 tracking-[0.06em] text-paper/40">
-              MAX 1536PX · STRIPPED EXIF · ≤ 4 MB AFTER PRE-FLIGHT
+            <p id={`${fieldId}-help`} className="font-mono text-[9px] leading-4 tracking-[0.06em] text-paper/40">
+              JPEG/PNG · EXIF stripped · ≤ 4 MB
             </p>
           </div>
         )}

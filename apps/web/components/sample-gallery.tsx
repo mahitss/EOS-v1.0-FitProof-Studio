@@ -71,6 +71,8 @@ type SampleGalleryProps = {
   activeSampleId?: string | null;
   /** Currently active title preset ID, used for Copy link. */
   activePresetId?: string | null;
+  /** Compact single-row presentation for the above-the-fold studio (M028.1). */
+  compact?: boolean;
 };
 
 async function fetchSampleFile(
@@ -92,6 +94,7 @@ export function SampleGallery({
   initialSampleId = null,
   activeSampleId = null,
   activePresetId = null,
+  compact = false,
 }: SampleGalleryProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -226,7 +229,12 @@ export function SampleGallery({
   const busy = busyId !== null || disabled;
 
   return (
-    <div className="border-b border-paper/10 bg-paper/[0.015] px-5 py-4 sm:px-6">
+    <div
+      className={classNames(
+        "border-b border-paper/10 bg-paper/[0.015]",
+        compact ? "px-4 py-2" : "px-5 py-4 sm:px-6",
+      )}
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper/55">
           Sample pairs (for quick testing)
@@ -251,14 +259,16 @@ export function SampleGallery({
           </button>
         </div>
       </div>
-      <p className="mt-1.5 max-w-prose text-xs leading-5 text-paper/45">
-        Clean, locally stored mannequin + garment demo fixtures — not live user
-        photos. Loading a card runs both images through the same browser
-        pre-flight optimizer and fills its title preset.{" "}
-        <span className="text-paper/65">
-          Tick the 18+ consent box yourself before running.
-        </span>
-      </p>
+      {!compact ? (
+        <p className="mt-1.5 max-w-prose text-xs leading-5 text-paper/45">
+          Clean, locally stored mannequin + garment demo fixtures — not live user
+          photos. Loading a card runs both images through the same browser
+          pre-flight optimizer and fills its title preset.{" "}
+          <span className="text-paper/65">
+            Tick the 18+ consent box yourself before running.
+          </span>
+        </p>
+      ) : null}
       {copyError !== null ? (
         <p
           role="alert"
@@ -271,7 +281,10 @@ export function SampleGallery({
       <div
         role="group"
         aria-label="Sample pairs for quick testing"
-        className="mt-3 grid gap-2 sm:grid-cols-3"
+        className={classNames(
+          "grid gap-2 sm:grid-cols-3",
+          compact ? "mt-2" : "mt-3",
+        )}
       >
         {SAMPLE_PAIRS.map((sample) => {
           const loading = busyId === sample.id;
@@ -284,7 +297,8 @@ export function SampleGallery({
               aria-busy={loading}
               aria-label={`Load sample pair: ${sample.label}`}
               className={classNames(
-                "group flex min-w-0 flex-row items-center gap-2.5 rounded-md border border-paper/12 bg-ink p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-55 sm:flex-col sm:items-stretch",
+                "group flex min-w-0 flex-row items-center gap-2.5 rounded-md border border-paper/12 bg-ink p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-55",
+                !compact && "sm:flex-col sm:items-stretch",
                 loading
                   ? "border-acid/55 bg-acid/[0.04]"
                   : "hover:border-acid/50 hover:bg-paper/[0.04]",
@@ -292,7 +306,10 @@ export function SampleGallery({
             >
               <span
                 aria-hidden="true"
-                className="flex shrink-0 items-center overflow-hidden rounded-sm border border-paper/10 bg-ink-2 sm:w-full"
+                className={classNames(
+                  "flex shrink-0 items-center overflow-hidden rounded-sm border border-paper/10 bg-ink-2",
+                  !compact && "sm:w-full",
+                )}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- local static sample thumbnails do not need next/image optimization */}
                 <img
@@ -300,7 +317,10 @@ export function SampleGallery({
                   alt=""
                   width={44}
                   height={55}
-                  className="h-[55px] w-11 object-cover sm:h-16 sm:w-1/2"
+                  className={classNames(
+                    "object-cover",
+                    compact ? "h-9 w-7" : "h-[55px] w-11 sm:h-16 sm:w-1/2",
+                  )}
                 />
                 {/* eslint-disable-next-line @next/next/no-img-element -- local static sample thumbnails do not need next/image optimization */}
                 <img
@@ -308,19 +328,31 @@ export function SampleGallery({
                   alt=""
                   width={44}
                   height={55}
-                  className="h-[55px] w-11 border-l border-paper/10 object-cover sm:h-16 sm:w-1/2"
+                  className={classNames(
+                    "border-l border-paper/10 object-cover",
+                    compact ? "h-9 w-7" : "h-[55px] w-11 sm:h-16 sm:w-1/2",
+                  )}
                 />
               </span>
-              <span className="min-w-0 flex-1 sm:flex-none">
+              <span
+                className={classNames(
+                  "min-w-0 flex-1",
+                  !compact && "sm:flex-none",
+                )}
+              >
                 <span className="block break-words text-xs font-medium leading-4 text-paper">
                   {sample.label}
                 </span>
-                <span className="mt-1 block break-words font-mono text-[9px] leading-4 text-paper/40">
-                  {loading ? "Loading through preflight…" : sample.detail}
-                </span>
-                <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.12em] text-acid/80">
-                  {loading ? "Optimizing…" : "One-click pair →"}
-                </span>
+                {!compact ? (
+                  <>
+                    <span className="mt-1 block break-words font-mono text-[9px] leading-4 text-paper/40">
+                      {loading ? "Loading through preflight…" : sample.detail}
+                    </span>
+                    <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.12em] text-acid/80">
+                      {loading ? "Optimizing…" : "One-click pair →"}
+                    </span>
+                  </>
+                ) : null}
               </span>
             </button>
           );

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, StatCell, type BadgeTone } from "@/components/ui";
+import { FadeImage } from "@/components/fade-image";
 import { LatencyWaterfall } from "@/components/latency-waterfall";
 import {
   formatBytes,
@@ -109,8 +110,7 @@ function ResultImage({
     );
   }
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- external Clothsy result URL is not compatible with next/image optimization
-    <img
+    <FadeImage
       src={src}
       alt={alt}
       onError={() => setFailed(true)}

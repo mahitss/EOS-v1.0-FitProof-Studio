@@ -7,6 +7,7 @@ import {
   type PointerEvent,
 } from "react";
 import { classNames } from "@/lib/format";
+import { FadeImage } from "@/components/fade-image";
 
 type BeforeAfterSliderProps = {
   beforeSrc: string | null;
@@ -122,8 +123,7 @@ export function BeforeAfterSlider({
     >
       <div className="absolute inset-0 overflow-hidden rounded-md border border-paper/15 bg-ink-3">
         {beforeSrc !== null ? (
-          // eslint-disable-next-line @next/next/no-img-element -- local blob preview is not compatible with next/image optimization
-          <img
+          <FadeImage
             src={beforeSrc}
             alt={beforeAlt}
             draggable={false}
@@ -140,8 +140,7 @@ export function BeforeAfterSlider({
             className="pointer-events-none absolute inset-0"
             style={{ clipPath: `inset(0 0 0 ${position}%)` }}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element -- result URLs are dynamic remote Clothsy URLs */}
-            <img
+            <FadeImage
               src={afterSrc}
               alt={afterAlt}
               draggable={false}

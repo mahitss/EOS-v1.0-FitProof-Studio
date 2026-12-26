@@ -21,6 +21,12 @@ type StatsStripProps = {
   onModeChange?: (mode: ApiMode) => void;
   /** Reports whether the most recent /api/stats request succeeded. */
   onStatsLiveChange?: (live: boolean) => void;
+  /** Reports live aggregates for the compact "Under the Hood" summary line. */
+  onStatsSnapshotChange?: (snapshot: {
+    avgTotalMs: number;
+    mode: ApiMode;
+    cacheHits: number;
+  }) => void;
 };
 
 function describeStatsError(error: unknown): string {
@@ -38,6 +44,7 @@ export function StatsStrip({
   runs = [],
   onModeChange,
   onStatsLiveChange,
+  onStatsSnapshotChange,
 }: StatsStripProps) {
   const [data, setData] = useState<StatsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +91,11 @@ export function StatsStrip({
         setSlow(false);
         onModeChange?.(stats.mode);
         onStatsLiveChange?.(true);
+        onStatsSnapshotChange?.({
+          avgTotalMs: stats.avg_total_ms,
+          mode: stats.mode,
+          cacheHits: stats.cache_hits,
+        });
       } catch (caught) {
         if (controller.signal.aborted || isAbortError(caught)) {
           return;
@@ -106,7 +118,13 @@ export function StatsStrip({
 
     void load();
     return () => window.clearTimeout(slowTimer);
-  }, [refreshToken, tick, onModeChange, onStatsLiveChange]);
+  }, [
+    refreshToken,
+    tick,
+    onModeChange,
+    onStatsLiveChange,
+    onStatsSnapshotChange,
+  ]);
 
   useEffect(
     () => () => {
