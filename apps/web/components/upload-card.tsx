@@ -15,7 +15,6 @@ import {
 } from "@/lib/preflight";
 import { classNames, formatBytes } from "@/lib/format";
 import { useObjectUrl } from "@/lib/use-object-url";
-import { Badge } from "@/components/ui";
 import { FadeImage } from "@/components/fade-image";
 
 type UploadCardProps = {
@@ -180,7 +179,16 @@ export function UploadCard({
           </p>
           <p className="mt-0.5 truncate text-xs leading-5 text-paper/55">{hint}</p>
         </div>
-        {value !== null ? <Badge tone="outline">{outputLabel}</Badge> : null}
+        {value !== null ? (
+          <span
+            data-preflight-savings-chip="true"
+            className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-acid/35 bg-acid/[0.08] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-acid"
+          >
+            {value.keptOriginal
+              ? "Metadata-free"
+              : `−${formatBytes(Math.max(0, value.originalBytes - value.optimizedBytes))} · EXIF stripped`}
+          </span>
+        ) : null}
       </div>
 
       <div className="mt-3">
@@ -280,6 +288,7 @@ export function UploadCard({
           </div>
         ) : (
           <div
+            data-drag-state={dragging ? "active" : "idle"}
             onDragOver={(event) => {
               if (!disabled) {
                 event.preventDefault();
@@ -295,9 +304,9 @@ export function UploadCard({
             }}
             onDrop={handleDrop}
             className={classNames(
-              "relative flex aspect-[4/3] min-h-[112px] flex-col items-center justify-center gap-1.5 rounded-md border border-dashed px-3 py-3 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-acid",
+              "studio-dropzone relative flex aspect-[4/3] min-h-[112px] flex-col items-center justify-center gap-1.5 rounded-md border border-dashed px-3 py-3 text-center focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-acid",
               dragging
-                ? "border-acid bg-acid/[0.06]"
+                ? "scale-[1.01] border-acid bg-acid/[0.08] shadow-[0_0_0_3px_rgba(215,255,69,0.08)]"
                 : "border-paper/20 bg-paper/[0.02] hover:border-paper/40",
               disabled && "opacity-50",
             )}
@@ -327,7 +336,7 @@ export function UploadCard({
               <path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" strokeLinecap="round" />
             </svg>
             <p className="text-xs text-paper/75">
-              {dragging ? "Drop to optimize" : "Drop image or browse"}
+              {dragging ? "Drop to pre-flight" : "Drop image or browse"}
             </p>
             <p id={`${fieldId}-help`} className="font-mono text-[9px] leading-4 tracking-[0.06em] text-paper/40">
               JPEG/PNG · EXIF stripped · ≤ 4 MB

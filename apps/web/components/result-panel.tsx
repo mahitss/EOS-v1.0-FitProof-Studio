@@ -31,7 +31,18 @@ type ResultPanelProps = {
   lookbook?: ResultLookbookInfo | null;
   /** Loads sample pair 1 (fetch + optimize + preflight), used by the hero preview CTA. */
   onLoadSample?: (() => void) | (() => Promise<void>) | null;
+  /** Reports tactile confirmations such as a saved 1200x630 PNG card. */
+  onToast?: (message: string) => void;
 };
+
+const PIPELINE_STAGES = [
+  "validated",
+  "cache_check",
+  "uploading",
+  "queued",
+  "polling",
+  "complete",
+] as const;
 
 type BadgeItem = { tone: BadgeTone; label: string };
 
@@ -203,11 +214,13 @@ function CompleteView({
   personPreviewUrl,
   completedAt,
   lookbook,
+  onToast,
 }: {
   result: CompleteEvent;
   personPreviewUrl: string | null;
   completedAt?: number | null;
   lookbook?: ResultLookbookInfo | null;
+  onToast?: (message: string) => void;
 }) {
   const liveUrl = safeHttpUrl(result.result_url);
   const isLiveImage = !result.is_demo && liveUrl !== null;
@@ -293,6 +306,7 @@ function CompleteView({
       setCardStatus(
         `Saved ${outcome.filename} (1200×630 PNG, ${detail}).`,
       );
+      onToast?.("PNG saved · 1200×630 card");
     } catch (error) {
       setCardStatus(
         error instanceof Error && error.message
@@ -659,6 +673,7 @@ export function ResultPanel({
   completedAt = null,
   lookbook = null,
   onLoadSample,
+  onToast,
 }: ResultPanelProps) {
   if (run.status === "idle") {
     return <IdleState onLoadSample={onLoadSample} />;
@@ -674,9 +689,27 @@ export function ResultPanel({
     (activeStage === "uploading" ||
       activeStage === "queued" ||
       activeStage === "polling");
+  const stageIndex = PIPELINE_STAGES.indexOf(
+    activeStage as (typeof PIPELINE_STAGES)[number],
+  );
+  const progressPct =
+    run.status === "complete"
+      ? 100
+      : Math.round(((Math.max(0, stageIndex) + 1) / PIPELINE_STAGES.length) * 100);
 
   return (
-    <div className="p-5 sm:p-6">
+    <div className="relative p-5 sm:p-6">
+      <div
+        data-pipeline-progress="true"
+        data-progress={progressPct}
+        data-stage={run.status === "complete" ? "complete" : activeStage}
+        className="absolute inset-x-0 top-0 h-0.5 bg-paper/[0.06]"
+      >
+        <div
+          className="studio-progress-fill h-full bg-acid"
+          style={{ width: `${progressPct}%` }}
+        />
+      </div>
       {showTimeline ? (
         <div className={run.status === "streaming" ? "" : "mb-5"}>
           <PipelineTimeline
@@ -727,6 +760,7 @@ export function ResultPanel({
           personPreviewUrl={personPreviewUrl}
           completedAt={completedAt}
           lookbook={lookbook}
+          onToast={onToast}
         />
       ) : null}
 

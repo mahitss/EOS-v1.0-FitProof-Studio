@@ -20,8 +20,9 @@ import { ShortcutsModal } from "@/components/shortcuts-modal";
 import { ShowcaseModal } from "@/components/showcase-modal";
 import { CommandPalette } from "@/components/command-palette";
 import { ArchitectureFlow } from "@/components/architecture-flow";
+import { EditorialEmptyState } from "@/components/editorial-empty-state";
+import { Toast } from "@/components/toast";
 import { LookbookGrid } from "@/components/lookbook-grid";
-import { CacheLedger } from "@/components/cache-ledger";
 import {
   SAMPLE_PAIRS,
   SampleGallery,
@@ -213,6 +214,13 @@ export default function Home() {
   const [consentHintActive, setConsentHintActive] = useState(false);
   const consentHintTimerRef = useRef<number | null>(null);
   const resultCardRef = useRef<HTMLDivElement | null>(null);
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const toastIdRef = useRef(0);
+  const showToast = useCallback((text: string) => {
+    toastIdRef.current += 1;
+    setToast({ id: toastIdRef.current, text });
+  }, []);
+  const dismissToast = useCallback(() => setToast(null), []);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -546,6 +554,7 @@ export default function Home() {
     setActiveSampleId(sampleId);
     setActivePresetId(preset.id);
     triggerConsentGuidance();
+    showToast("Sample loaded · pre-flight ready");
   }
 
   function handlePresetChange(nextPresetId: string | null): void {
@@ -647,6 +656,9 @@ export default function Home() {
           },
         };
         commitHistory(appendRunHistory(historyRef.current, entry));
+        if (result.cache_hit) {
+          showToast("Cache hit · saved 1 credit");
+        }
         setRun((previous) =>
           previous.status === "streaming" && previous.runId === runId
             ? {
@@ -917,6 +929,7 @@ export default function Home() {
         throw new Error("Clipboard API unavailable");
       }
       await navigator.clipboard.writeText(url);
+      showToast("#snapshot= link copied");
     } catch {
       // Clipboard unavailable; silently fail.
     }
@@ -1628,6 +1641,7 @@ export default function Home() {
                   completedAt={resultCompletedAt}
                   lookbook={lookbookInfo}
                   onLoadSample={handleLoadSample1}
+                  onToast={showToast}
                 />
               </StudioErrorBoundary>
             </Panel>
@@ -1721,10 +1735,10 @@ export default function Home() {
                   handleStudioTabKeyDown(event, index)
                 }
                 className={classNames(
-                  "relative inline-flex h-10 items-center rounded-t-sm px-3.5 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-acid",
+                  "studio-tab-button relative inline-flex h-10 items-center rounded-t-sm px-3.5 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-acid after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:origin-left after:bg-acid",
                   studioTab === tab.id
-                    ? "text-acid after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-acid"
-                    : "text-paper/45 hover:text-paper/80",
+                    ? "text-acid after:scale-x-100"
+                    : "text-paper/45 hover:text-paper/80 after:scale-x-0",
                 )}
               >
                 {tab.label}
@@ -1756,6 +1770,8 @@ export default function Home() {
                     onClear={handleClearHistory}
                     benchmark={benchmarkControl}
                     onRunBenchmark={() => void runBenchmark()}
+                    onLoadSample={handleLoadSample1}
+                    onToast={showToast}
                   />
                 </StudioErrorBoundary>
               </Panel>
@@ -1780,6 +1796,7 @@ export default function Home() {
                     consentCheckboxChecked={consentCheckboxChecked}
                     onRunAllSamples={runAllSamples}
                     onOpenShowcase={handleOpenShowcase}
+                    onLoadSample={handleLoadSample1}
                   />
                 </StudioErrorBoundary>
               </Panel>
@@ -1797,7 +1814,14 @@ export default function Home() {
                   onResetStudio={handleResetStudio}
                   resetKeys={[studioResetToken]}
                 >
-                  <CacheLedger runs={history} />
+                  <RunHistory
+                    runs={history}
+                    onClear={handleClearHistory}
+                    benchmark={benchmarkControl}
+                    onRunBenchmark={() => void runBenchmark()}
+                    onLoadSample={handleLoadSample1}
+                    onToast={showToast}
+                  />
                 </StudioErrorBoundary>
               </Panel>
             ) : null}
@@ -1855,7 +1879,7 @@ export default function Home() {
               </button>
             ) : null}
             <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-              M029.1 · Smooth run flow, skeleton shimmer &amp; consent guidance
+              M030.1 · Craft &amp; tactile micro-polish pass
             </p>
           </div>
         </div>
@@ -1945,6 +1969,7 @@ export default function Home() {
           onResetStudio={handleResetStudio}
         />
       </StudioErrorBoundary>
+      <Toast key={toast?.id ?? 0} message={toast?.text ?? null} onDismiss={dismissToast} />
     </div>
   );
 }

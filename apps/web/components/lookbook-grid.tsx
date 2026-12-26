@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Badge } from "@/components/ui";
+import { EditorialEmptyState } from "@/components/editorial-empty-state";
 import { classNames } from "@/lib/format";
 import { formatBytes, formatDuration } from "@/lib/format";
 import {
@@ -24,6 +25,8 @@ type LookbookGridProps = {
   onRunAllSamples: () => Promise<void>;
   /** Opens the Showcase Mode presentation for a historical run. */
   onOpenShowcase: (entry: RunHistoryEntry) => void;
+  /** Loads sample pair 1 from an empty lookbook. */
+  onLoadSample?: () => void;
 };
 
 type LookbookView = "grid" | "matrix";
@@ -125,6 +128,7 @@ export function LookbookGrid({
   consentCheckboxChecked,
   onRunAllSamples,
   onOpenShowcase,
+  onLoadSample,
 }: LookbookGridProps) {
   const groups = groupByGarment(runs);
   const runAllDisabled =
@@ -136,11 +140,14 @@ export function LookbookGrid({
 
   if (groups.length === 0) {
     return (
-      <div
-        data-lookbook-grid="true"
-        className="rounded-lg border border-dashed border-paper/15 bg-paper/[0.02] px-4 py-6 text-center text-sm leading-6 text-paper/50"
-      >
-        No completed runs yet. Finish a try-on to build your lookbook grid.
+      <div data-lookbook-grid="true">
+        <EditorialEmptyState
+          variant="lookbook"
+          testId="lookbook"
+          sentence="Every completed try-on finds its place here."
+          ctaLabel="Load Sample #1"
+          onCta={() => onLoadSample?.()}
+        />
       </div>
     );
   }

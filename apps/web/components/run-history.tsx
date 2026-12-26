@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, StatCell, type BadgeTone } from "@/components/ui";
 import { FadeImage } from "@/components/fade-image";
+import { EditorialEmptyState } from "@/components/editorial-empty-state";
 import { LatencyWaterfall } from "@/components/latency-waterfall";
 import {
   formatBytes,
@@ -51,6 +52,10 @@ type RunHistoryProps = {
   onClear: () => void;
   benchmark?: BenchmarkControl;
   onRunBenchmark?: () => void;
+  /** Loads sample pair 1 from an empty history. */
+  onLoadSample?: () => void;
+  /** Reports tactile confirmations such as a copied #snapshot= link. */
+  onToast?: (message: string) => void;
 };
 
 const SOURCE_BADGES: Record<RunSourceLabel, { tone: BadgeTone; label: string }> = {
@@ -344,6 +349,8 @@ export function RunHistory({
   onClear,
   benchmark,
   onRunBenchmark,
+  onLoadSample,
+  onToast,
 }: RunHistoryProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [lastExport, setLastExport] = useState<string | null>(null);
@@ -530,6 +537,7 @@ export function RunHistory({
       }
       await navigator.clipboard.writeText(url);
       setSnapshotStatus("Copied snapshot link to clipboard.");
+      onToast?.("#snapshot= link copied");
     } catch {
       setSnapshotStatus("Copy failed — clipboard unavailable in this browser.");
     }
@@ -783,10 +791,15 @@ export function RunHistory({
       </dl>
 
       {runs.length === 0 ? (
-        <p className="mt-4 rounded-md border border-dashed border-paper/15 bg-paper/[0.02] px-4 py-6 text-center text-sm leading-6 text-paper/50">
-          No completed runs yet. Finish a try-on to record its metadata here —
-          stored in this browser only, never photos or image bytes.
-        </p>
+        <div className="mt-4">
+          <EditorialEmptyState
+            variant="history"
+            testId="history"
+            sentence="Completed runs are recorded here as metadata only — never photos."
+            ctaLabel="Load Sample #1"
+            onCta={() => onLoadSample?.()}
+          />
+        </div>
       ) : (
         <ul className="mt-4 grid gap-2.5" aria-label="Completed runs">
           {runs.map((run) => {
