@@ -19,6 +19,8 @@ type StatsStripProps = {
   runs?: RunHistoryEntry[];
   /** Reports the API mode from /api/stats so demo-only tools stay gated. */
   onModeChange?: (mode: ApiMode) => void;
+  /** Reports whether the most recent /api/stats request succeeded. */
+  onStatsLiveChange?: (live: boolean) => void;
 };
 
 function describeStatsError(error: unknown): string {
@@ -35,6 +37,7 @@ export function StatsStrip({
   refreshToken,
   runs = [],
   onModeChange,
+  onStatsLiveChange,
 }: StatsStripProps) {
   const [data, setData] = useState<StatsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +83,7 @@ export function StatsStrip({
         setError(null);
         setSlow(false);
         onModeChange?.(stats.mode);
+        onStatsLiveChange?.(true);
       } catch (caught) {
         if (controller.signal.aborted || isAbortError(caught)) {
           return;
@@ -89,6 +93,7 @@ export function StatsStrip({
         }
         setError(describeStatsError(caught));
         setSlow(false);
+        onStatsLiveChange?.(false);
       } finally {
         window.clearTimeout(slowTimer);
         activeControllers.delete(controller);
@@ -101,7 +106,7 @@ export function StatsStrip({
 
     void load();
     return () => window.clearTimeout(slowTimer);
-  }, [refreshToken, tick, onModeChange]);
+  }, [refreshToken, tick, onModeChange, onStatsLiveChange]);
 
   useEffect(
     () => () => {

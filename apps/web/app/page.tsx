@@ -175,6 +175,12 @@ export default function Home() {
   const handleBackendReachable = useCallback((reachable: boolean) => {
     setApiReachable(reachable);
   }, []);
+  // True after a recent successful /api/stats call; lets the header show a
+  // truthful "blocked by client" state when /healthz is intercepted by Shields.
+  const [statsLive, setStatsLive] = useState(false);
+  const handleStatsLiveChange = useCallback((live: boolean) => {
+    setStatsLive(live);
+  }, []);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -1093,7 +1099,7 @@ export default function Home() {
   return (
     <div id="top" className="min-h-full bg-ink text-paper">
       <header className="border-b border-paper/10">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-start justify-between gap-4 px-5 py-4 sm:items-center sm:px-8">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-8">
           <a
             href="#top"
             className="inline-flex items-baseline gap-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid"
@@ -1108,7 +1114,10 @@ export default function Home() {
               Try-on commerce
             </span>
           </a>
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div
+            data-header-controls="true"
+            className="flex h-8 shrink-0 flex-nowrap items-center justify-between gap-1.5 sm:gap-3"
+          >
             <button
               type="button"
               onClick={() => setShortcutsOpen((open) => !open)}
@@ -1123,29 +1132,32 @@ export default function Home() {
             <BackendStatus
               onModeChange={setBackendMode}
               onReachableChange={handleBackendReachable}
+              statsLive={statsLive}
             />
-            <button
-              type="button"
-              onClick={() => setShowcaseOpen((open) => !open)}
-              aria-label="Open editorial showcase"
-              aria-haspopup="dialog"
-              aria-expanded={showcaseOpen}
-              title="Open the editorial showcase presentation"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-paper/20 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/60 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
-            >
-              Showcase
-            </button>
-            <button
-              type="button"
-              onClick={() => setCommandPaletteOpen((open) => !open)}
-              aria-label="Open command palette"
-              aria-haspopup="dialog"
-              aria-expanded={commandPaletteOpen}
-              title="Open command palette (Ctrl/Cmd + K)"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-paper/20 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/60 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
-            >
-              K
-            </button>
+            <div className="flex items-center gap-1.5 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => setShowcaseOpen((open) => !open)}
+                aria-label="Open editorial showcase"
+                aria-haspopup="dialog"
+                aria-expanded={showcaseOpen}
+                title="Open the editorial showcase presentation"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-paper/20 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/60 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+              >
+                Showcase
+              </button>
+              <button
+                type="button"
+                onClick={() => setCommandPaletteOpen((open) => !open)}
+                aria-label="Open command palette"
+                aria-haspopup="dialog"
+                aria-expanded={commandPaletteOpen}
+                title="Open command palette (Ctrl/Cmd + K)"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-paper/20 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/60 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+              >
+                K
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -1230,6 +1242,7 @@ export default function Home() {
               refreshToken={statsRefreshToken}
               runs={history}
               onModeChange={setBackendMode}
+              onStatsLiveChange={handleStatsLiveChange}
             />
           </div>
         </section>
