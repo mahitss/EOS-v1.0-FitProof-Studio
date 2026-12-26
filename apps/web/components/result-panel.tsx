@@ -342,7 +342,7 @@ function CompleteView({
   }
 
   return (
-    <div className="rounded-lg border border-paper/12 bg-ink p-4 sm:p-5">
+    <div className="result-card-enter rounded-lg border border-paper/12 bg-ink p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
         {badges.map((badge) => (
           <Badge key={badge.label} tone={badge.tone}>
@@ -666,6 +666,14 @@ export function ResultPanel({
 
   const showTimeline = !(run.status === "failed" && run.events.length === 0);
   const finishedAt = run.status === "streaming" ? null : run.finishedAt;
+  const activeStage = run.events[run.events.length - 1]?.stage ?? "validated";
+  // Shimmer during the queued / polling (and upload) phases while the API
+  // generates the preview; the result fades in via FadeImage on completion.
+  const shimmerActive =
+    run.status === "streaming" &&
+    (activeStage === "uploading" ||
+      activeStage === "queued" ||
+      activeStage === "polling");
 
   return (
     <div className="p-5 sm:p-6">
@@ -681,14 +689,35 @@ export function ResultPanel({
       ) : null}
 
       {run.status === "streaming" ? (
-        <p
-          role="status"
-          aria-live="polite"
-          className="mt-4 text-sm leading-6 text-paper/55"
-        >
-          Streaming live from the API — keep this tab open. Use Cancel to stop
-          the run and release the reserved credit.
-        </p>
+        <>
+          <div
+            data-result-skeleton="true"
+            data-skeleton-active={shimmerActive ? "true" : "false"}
+            data-skeleton-stage={activeStage}
+            className="result-skeleton mt-4 flex aspect-[4/5] max-h-[380px] flex-col items-center justify-center gap-3 rounded-lg border border-paper/12 bg-ink-2 p-6 text-center"
+          >
+            <span
+              aria-hidden="true"
+              className="h-7 w-7 animate-spin rounded-full border-2 border-paper/15 border-t-acid"
+            />
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-acid">
+              Preparing your preview
+            </p>
+            <p className="max-w-xs text-xs leading-5 text-paper/45">
+              {shimmerActive
+                ? "Queued for generation — streaming live stages."
+                : "Validating inputs and checking the cache…"}
+            </p>
+          </div>
+          <p
+            role="status"
+            aria-live="polite"
+            className="mt-4 text-sm leading-6 text-paper/55"
+          >
+            Streaming live from the API — keep this tab open. Use Cancel to stop
+            the run and release the reserved credit.
+          </p>
+        </>
       ) : null}
 
       {run.status === "complete" ? (

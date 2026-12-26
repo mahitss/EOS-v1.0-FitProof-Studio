@@ -208,6 +208,11 @@ export default function Home() {
   );
   const [underHoodOpen, setUnderHoodOpen] = useState(false);
   const [studioTab, setStudioTab] = useState<StudioTab>("result");
+  // Soft, temporary guidance ring around the manual 18+ consent checkbox after
+  // a sample fills both photos. Never auto-checks consent.
+  const [consentHintActive, setConsentHintActive] = useState(false);
+  const consentHintTimerRef = useRef<number | null>(null);
+  const resultCardRef = useRef<HTMLDivElement | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -317,6 +322,9 @@ export default function Home() {
       abortRef.current?.abort();
       if (statsSettleTimerRef.current !== null) {
         window.clearTimeout(statsSettleTimerRef.current);
+      }
+      if (consentHintTimerRef.current !== null) {
+        window.clearTimeout(consentHintTimerRef.current);
       }
     },
     [],
@@ -482,6 +490,40 @@ export default function Home() {
     }
   }
 
+  function clearConsentGuidance(): void {
+    setConsentHintActive(false);
+    if (consentHintTimerRef.current !== null) {
+      window.clearTimeout(consentHintTimerRef.current);
+      consentHintTimerRef.current = null;
+    }
+  }
+
+  function triggerConsentGuidance(): void {
+    setConsentHintActive(true);
+    if (consentHintTimerRef.current !== null) {
+      window.clearTimeout(consentHintTimerRef.current);
+    }
+    consentHintTimerRef.current = window.setTimeout(() => {
+      consentHintTimerRef.current = null;
+      setConsentHintActive(false);
+    }, 8000);
+  }
+
+  function handleGenerateClick(): void {
+    setStudioTab("result");
+    clearConsentGuidance();
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    window.requestAnimationFrame(() => {
+      resultCardRef.current?.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        block: "nearest",
+      });
+    });
+    void runTryOn();
+  }
+
   function handleSampleReady({
     person: nextPerson,
     garment: nextGarment,
@@ -503,6 +545,7 @@ export default function Home() {
     }));
     setActiveSampleId(sampleId);
     setActivePresetId(preset.id);
+    triggerConsentGuidance();
   }
 
   function handlePresetChange(nextPresetId: string | null): void {
@@ -1265,7 +1308,7 @@ export default function Home() {
       <main
         id="studio-main"
         tabIndex={-1}
-        className="focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-acid"
+        className="pb-16 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-acid lg:pb-0"
       >
         {!walkthroughDismissed ? (
           <div className="mx-auto max-w-7xl px-5 pt-3 sm:px-8">
@@ -1422,11 +1465,13 @@ export default function Home() {
               >
                 <div className="space-y-3 p-4">
                   <label
+                    data-consent-guidance={consentHintActive ? "true" : "false"}
                     className={classNames(
                       "flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5 transition-colors",
                       consent
                         ? "border-acid/45 bg-acid/[0.05]"
                         : "border-paper/12 bg-ink hover:border-paper/25",
+                      consentHintActive && !consent && "consent-guidance",
                       busy && "cursor-not-allowed opacity-60",
                     )}
                   >
@@ -1435,7 +1480,12 @@ export default function Home() {
                         type="checkbox"
                         data-consent="true"
                         checked={consent}
-                        onChange={(event) => setConsent(event.target.checked)}
+                        onChange={(event) => {
+                          setConsent(event.target.checked);
+                          if (event.target.checked) {
+                            clearConsentGuidance();
+                          }
+                        }}
                         disabled={busy}
                         className="peer h-5 w-5 appearance-none rounded-sm border border-paper/30 bg-transparent transition-colors checked:border-acid checked:bg-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed"
                       />
@@ -1474,7 +1524,7 @@ export default function Home() {
                   <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
-                      onClick={() => void runTryOn()}
+                      onClick={handleGenerateClick}
                       disabled={!canGenerate}
                       className={classNames(
                         "inline-flex h-11 items-center justify-center gap-2 rounded-sm px-5 font-mono text-xs font-semibold uppercase tracking-[0.18em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid disabled:cursor-not-allowed",
@@ -1553,7 +1603,11 @@ export default function Home() {
             </Panel>
           </div>
 
-          <div className="lg:sticky lg:top-6 lg:col-span-7">
+          <div
+            ref={resultCardRef}
+            data-result-card="true"
+            className="scroll-mt-6 lg:sticky lg:top-6 lg:col-span-7"
+          >
             <Panel>
               <PanelHeading
                 index="02 / Live run"
@@ -1749,6 +1803,37 @@ export default function Home() {
             ) : null}
           </div>
         </section>
+
+        <div
+          data-sticky-run-bar="true"
+          className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-paper/15 bg-ink/95 px-4 py-2.5 backdrop-blur lg:hidden"
+        >
+          <span className="min-w-0 truncate font-mono text-[9px] uppercase tracking-[0.14em] text-paper/45">
+            {streaming
+              ? "Streaming live…"
+              : consent
+                ? "Consent confirmed"
+                : "18+ consent required"}
+          </span>
+          {streaming ? (
+            <button
+              type="button"
+              onClick={handleCancel}
+              className="inline-flex h-9 shrink-0 items-center rounded-sm border border-coral/45 px-3.5 font-mono text-[10px] uppercase tracking-[0.14em] text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+            >
+              Cancel run
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleGenerateClick}
+              disabled={!canGenerate}
+              className="inline-flex h-9 shrink-0 items-center rounded-sm bg-acid px-4 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink transition-colors disabled:cursor-not-allowed disabled:bg-paper/10 disabled:text-paper/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+            >
+              Generate try-on →
+            </button>
+          )}
+        </div>
       </main>
 
       <footer className="border-t border-paper/10">
@@ -1770,7 +1855,7 @@ export default function Home() {
               </button>
             ) : null}
             <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-              M028.1 · Editorial minimalism, above-the-fold studio &amp; smooth transitions
+              M029.1 · Smooth run flow, skeleton shimmer &amp; consent guidance
             </p>
           </div>
         </div>

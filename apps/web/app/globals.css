@@ -151,6 +151,51 @@ table td, table th {
   }
 }
 
+/* M029.1: editorial shimmer while generating + gentle consent guidance */
+@media (prefers-reduced-motion: no-preference) {
+  .result-skeleton[data-skeleton-active="true"] {
+    position: relative;
+    overflow: hidden;
+  }
+  .result-skeleton[data-skeleton-active="true"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      105deg,
+      transparent 20%,
+      rgba(242, 238, 227, 0.05) 44%,
+      rgba(215, 255, 69, 0.09) 50%,
+      rgba(242, 238, 227, 0.05) 56%,
+      transparent 80%
+    );
+    transform: translateX(-100%);
+    animation: resultShimmer 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+  .consent-guidance {
+    animation: consentPulse 1.6s ease-in-out 3;
+  }
+  @keyframes resultShimmer {
+    to {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes consentPulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgba(215, 255, 69, 0);
+      border-color: rgba(215, 255, 69, 0.45);
+    }
+    50% {
+      box-shadow: 0 0 0 4px rgba(215, 255, 69, 0.14);
+      border-color: rgba(215, 255, 69, 0.85);
+    }
+  }
+}
+.consent-guidance {
+  border-color: rgba(215, 255, 69, 0.7);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .showcase-enter,
   .arch-detail-enter,
