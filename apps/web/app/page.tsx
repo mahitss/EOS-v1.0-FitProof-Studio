@@ -226,6 +226,7 @@ export default function Home() {
   const [studioTab, setStudioTab] = useState<StudioTab>("result");
   // M033.1: pinned looks (max 3) for side-by-side commerce comparison.
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
+  const [winnerId, setWinnerId] = useState<string | null>(null);
   const [activeCompareId, setActiveCompareId] = useState<string | null>(null);
   const [garmentSwitchBusy, setGarmentSwitchBusy] = useState(false);
   const [compareExportBusy, setCompareExportBusy] = useState(false);
@@ -486,11 +487,74 @@ export default function Home() {
     currentPinnedId !== null && pinnedIds.includes(currentPinnedId);
 
   function togglePin(entryId: string): void {
-    setPinnedIds((previous) =>
-      previous.includes(entryId)
+    setPinnedIds((previous) => {
+      const removing = previous.includes(entryId);
+      if (removing && winnerId === entryId) {
+        setWinnerId(null);
+      }
+      return removing
         ? previous.filter((id) => id !== entryId)
-        : [...previous.slice(-2), entryId],
-    );
+        : [...previous.slice(-2), entryId];
+    });
+  }
+
+  function handlePickWinner(entryId: string): void {
+    setWinnerId((previous) => (previous === entryId ? null : entryId));
+  }
+
+  async function handleCopyCompareSummary(): Promise<boolean> {
+    if (pinnedEntries.length < 2) {
+      return false;
+    }
+    const winnerEntry =
+      winnerId === null
+        ? null
+        : (pinnedEntries.find((entry) => entry.id === winnerId) ?? null);
+    const lines = [
+      "FitProof Studio · Try-on compare",
+      ...pinnedEntries.map(
+        (entry, index) =>
+          `${index + 1}. ${entry.garmentTitle} — ${Math.round(entry.timingsMs.total)}ms · ${entry.cacheHit ? "cache HIT (0 credits)" : `cache MISS (${entry.creditsUsed} credit)`}`,
+      ),
+      winnerEntry !== null
+        ? `Top pick: ${winnerEntry.garmentTitle}`
+        : "Top pick: not chosen",
+    ];
+    const metrics = deriveSessionMetrics(history);
+    const snapshot: SnapshotSummary = {
+      version: "1",
+      mode: backendMode === "live" ? "live" : "demo",
+      runs: metrics.totalRuns,
+      coldRuns: metrics.coldRuns,
+      cacheHits: metrics.cacheHits,
+      p50TotalMs: metrics.p50TotalMs,
+      p95TotalMs: metrics.p95TotalMs,
+      speedupLabel: formatSpeedupFactor(metrics.cacheSpeedupFactor),
+      creditsSaved: metrics.creditsSaved,
+      preflightSavedBytes: metrics.preflightSavedBytes,
+      preflightSavedPct: metrics.preflightSavedPercent,
+      generatedAt: Date.now(),
+    };
+    const hash = buildSnapshotHash(snapshot);
+    if (hash !== null) {
+      lines.push(
+        `Snapshot: ${window.location.origin}${window.location.pathname}${hash}`,
+      );
+    }
+    try {
+      if (
+        typeof navigator === "undefined" ||
+        navigator.clipboard === undefined ||
+        typeof navigator.clipboard.writeText !== "function"
+      ) {
+        return false;
+      }
+      await navigator.clipboard.writeText(lines.join("\n"));
+      showToast("Compare summary copied");
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function handleSelectCompare(id: string): void {
@@ -1711,6 +1775,9 @@ export default function Home() {
           onExport={() => void handleCompareExport()}
           exportBusy={compareExportBusy}
           personPreviewUrl={person !== null ? personPreviewUrl : null}
+          winnerId={winnerId}
+          onPickWinner={handlePickWinner}
+          onCopySummary={handleCopyCompareSummary}
         />
 
         <section
