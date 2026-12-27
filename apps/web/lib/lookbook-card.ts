@@ -1380,10 +1380,10 @@ function decisionCardToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
 }
 
 /**
- * Renders and downloads the 1080×1080 editorial decision card PNG.
+ * Renders the 1080×1080 editorial decision card PNG without downloading.
  * Canvas-only typography + metrics: no external images, zero taint risk.
  */
-export async function saveDecisionCardPng(
+export async function renderDecisionCardBlob(
   input: DecisionCardInput,
 ): Promise<DecisionCardOutcome> {
   const stamped: DecisionCardInput = {
@@ -1402,7 +1402,16 @@ export async function saveDecisionCardPng(
   }
   drawDecisionCard(ctx, stamped);
   const blob = await decisionCardToPngBlob(canvas);
-  const filename = decisionCardFilename(stamped.timestamp);
-  triggerBlobDownload(blob, filename);
-  return { blob, filename };
+  return { blob, filename: decisionCardFilename(stamped.timestamp) };
+}
+
+/**
+ * Renders and downloads the 1080×1080 editorial decision card PNG.
+ */
+export async function saveDecisionCardPng(
+  input: DecisionCardInput,
+): Promise<DecisionCardOutcome> {
+  const outcome = await renderDecisionCardBlob(input);
+  triggerBlobDownload(outcome.blob, outcome.filename);
+  return outcome;
 }

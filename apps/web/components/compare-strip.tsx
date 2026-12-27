@@ -3,6 +3,7 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import type { RunHistoryEntry } from "@/lib/history";
 import { classNames } from "@/lib/format";
+import { qrSvgPath } from "@/lib/qr";
 
 type CompareStripProps = {
   /** 1–3 pinned completed runs, newest first. */
@@ -26,6 +27,10 @@ type CompareStripProps = {
   /** M036.1: export the 1080x1080 editorial Decision Card PNG. */
   onExportVerdict: () => Promise<boolean>;
   verdictBusy?: boolean;
+  /** M037.1: current #snapshot= URL for the QR handoff. */
+  snapshotUrl: string | null;
+  /** M037.1: native Web Share with PNG/text fallback; returns inline feedback kind. */
+  onShare: () => Promise<"shared" | "copied" | "cancelled">;
 };
 
 const FIT_NOTE_PRESETS = ["True to size", "Relaxed", "Layering"] as const;
@@ -50,10 +55,17 @@ export function CompareStrip({
   onInspect,
   onExportVerdict,
   verdictBusy = false,
+  snapshotUrl,
+  onShare,
 }: CompareStripProps) {
   const [copied, setCopied] = useState(false);
   const [copyBusy, setCopyBusy] = useState(false);
   const [verdictSaved, setVerdictSaved] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState<"shared" | "copied" | null>(
+    null,
+  );
+  const [shareBusy, setShareBusy] = useState(false);
 
   useEffect(() => {
     if (!copied) {
@@ -70,6 +82,27 @@ export function CompareStrip({
     const timer = window.setTimeout(() => setVerdictSaved(false), 2200);
     return () => window.clearTimeout(timer);
   }, [verdictSaved]);
+
+  useEffect(() => {
+    if (shareFeedback === null) {
+      return;
+    }
+    const timer = window.setTimeout(() => setShareFeedback(null), 2200);
+    return () => window.clearTimeout(timer);
+  }, [shareFeedback]);
+
+  useEffect(() => {
+    if (!qrOpen) {
+      return;
+    }
+    function handleKey(event: globalThis.KeyboardEvent): void {
+      if (event.key === "Escape") {
+        setQrOpen(false);
+      }
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [qrOpen]);
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>): void {
     const target = event.target;
@@ -114,6 +147,21 @@ export function CompareStrip({
     }
   }
 
+  async function handleShare(): Promise<void> {
+    if (shareBusy) {
+      return;
+    }
+    setShareBusy(true);
+    try {
+      const result = await onShare();
+      if (result === "shared" || result === "copied") {
+        setShareFeedback(result);
+      }
+    } finally {
+      setShareBusy(false);
+    }
+  }
+
   if (entries.length < 2) {
     return null;
   }
@@ -146,7 +194,38 @@ export function CompareStrip({
           Compare · {entries.length} pinned
           {winnerId !== null ? " · top pick chosen" : ""}
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setQrOpen(true)}
+            disabled={snapshotUrl === null}
+            data-qr-trigger="true"
+            aria-label="Show QR code for snapshot link"
+            title="Scan to open this compare on your phone"
+            className="inline-flex h-7 items-center gap-1 rounded-sm border border-paper/20 px-2 font-mono text-[9px] uppercase tracking-[0.12em] text-paper/70 transition-colors hover:border-acid/50 hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <span aria-hidden="true">▦</span> QR
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleShare()}
+            disabled={shareBusy}
+            data-share-trigger="true"
+            className={classNames(
+              "inline-flex h-7 items-center rounded-sm border px-2.5 font-mono text-[9px] uppercase tracking-[0.14em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-wait disabled:opacity-50",
+              shareFeedback !== null
+                ? "border-acid/60 bg-acid text-ink"
+                : "border-paper/20 text-paper/70 hover:border-acid/50 hover:text-acid",
+            )}
+          >
+            {shareBusy
+              ? "Sharing…"
+              : shareFeedback === "shared"
+                ? "Shared ✓"
+                : shareFeedback === "copied"
+                  ? "Copied ✓"
+                  : "Share"}
+          </button>
           <button
             type="button"
             onClick={() => void handleCopy()}
@@ -340,6 +419,70 @@ export function CompareStrip({
           </div>
         );
       })()}
+
+      {qrOpen && snapshotUrl !== null
+        ? (() => {
+            const qr = qrSvgPath(snapshotUrl);
+            return (
+              <div
+                data-qr-backdrop="true"
+                onClick={(event) => {
+                  if (event.target === event.currentTarget) setQrOpen(false);
+                }}
+                className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/85 p-5 backdrop-blur-sm"
+              >
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="QR code for compare snapshot"
+                  data-qr-modal="true"
+                  className="w-full max-w-xs rounded-lg border border-paper/15 bg-ink-2 p-5 text-center shadow-2xl"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-acid">
+                      Scan to open on phone
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setQrOpen(false)}
+                      data-qr-close="true"
+                      aria-label="Close QR code"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-paper/20 font-mono text-xs text-paper/60 hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+                    >
+                      ×
+                    </button>
+                  </div>
+                  {qr !== null ? (
+                    <svg
+                      data-qr-code="true"
+                      data-qr-payload={snapshotUrl}
+                      viewBox={`-2 -2 ${qr.size + 4} ${qr.size + 4}`}
+                      role="img"
+                      aria-label="QR code encoding the compare snapshot link"
+                      className="mx-auto mt-4 block h-56 w-56 rounded-sm bg-paper p-2"
+                    >
+                      <rect
+                        x={-2}
+                        y={-2}
+                        width={qr.size + 4}
+                        height={qr.size + 4}
+                        fill="#f2eee3"
+                      />
+                      <path d={qr.path} fill="#0c0c0b" />
+                    </svg>
+                  ) : (
+                    <p className="mt-4 text-xs text-coral">
+                      Link too long for QR — use Copy summary instead.
+                    </p>
+                  )}
+                  <p className="mt-3 break-all font-mono text-[9px] text-paper/40">
+                    {snapshotUrl}
+                  </p>
+                </div>
+              </div>
+            );
+          })()
+        : null}
     </section>
   );
 }

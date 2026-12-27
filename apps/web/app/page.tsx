@@ -45,6 +45,7 @@ import {
   safeHttpUrl,
 } from "@/lib/format";
 import {
+  renderDecisionCardBlob,
   saveContactSheetPng,
   saveDecisionCardPng,
   type ContactSheetOutfit,
@@ -557,10 +558,53 @@ export default function Home() {
     });
   }
 
-  async function handleCopyCompareSummary(): Promise<boolean> {
-    if (pinnedEntries.length < 2) {
-      return false;
+  function buildCompareSnapshotSummary(
+    generatedAt: number | null,
+  ): SnapshotSummary {
+    const winnerEntry =
+      winnerTitle === null
+        ? null
+        : (pinnedEntries.find((entry) => entry.garmentTitle === winnerTitle) ??
+          null);
+    const pinnedNotes: Record<string, string> = {};
+    for (const entry of pinnedEntries) {
+      const note = fitNotes[entry.garmentTitle];
+      if (note !== undefined && note.length > 0) {
+        pinnedNotes[entry.garmentTitle] = note;
+      }
     }
+    const metrics = deriveSessionMetrics(history);
+    return {
+      version: "1",
+      mode: backendMode === "live" ? "live" : "demo",
+      runs: metrics.totalRuns,
+      coldRuns: metrics.coldRuns,
+      cacheHits: metrics.cacheHits,
+      p50TotalMs: metrics.p50TotalMs,
+      p95TotalMs: metrics.p95TotalMs,
+      speedupLabel: formatSpeedupFactor(metrics.cacheSpeedupFactor),
+      creditsSaved: metrics.creditsSaved,
+      preflightSavedBytes: metrics.preflightSavedBytes,
+      preflightSavedPct: metrics.preflightSavedPercent,
+      generatedAt,
+      ...(winnerEntry !== null ? { winnerTitle: winnerEntry.garmentTitle } : {}),
+      ...(Object.keys(pinnedNotes).length > 0 ? { fitNotes: pinnedNotes } : {}),
+    };
+  }
+
+  // Deterministic (generatedAt: null) so SSR/hydration never disagree; the QR
+  // modal only renders after pinned client state exists.
+  const compareSnapshotUrl: string | null = (() => {
+    if (typeof window === "undefined" || pinnedEntries.length < 2) {
+      return null;
+    }
+    const hash = buildSnapshotHash(buildCompareSnapshotSummary(null));
+    return hash === null
+      ? null
+      : `${window.location.origin}${window.location.pathname}${hash}`;
+  })();
+
+  function buildCompareVerdictText(snapshotUrl: string | null): string {
     const winnerEntry =
       winnerId === null
         ? null
@@ -577,36 +621,102 @@ export default function Home() {
         ? `Top pick: ${winnerEntry.garmentTitle}`
         : "Top pick: not chosen",
     ];
-    const pinnedNotes: Record<string, string> = {};
-    for (const entry of pinnedEntries) {
-      const note = fitNotes[entry.garmentTitle];
-      if (note !== undefined && note.length > 0) {
-        pinnedNotes[entry.garmentTitle] = note;
+    if (snapshotUrl !== null) {
+      lines.push(`Snapshot: ${snapshotUrl}`);
+    }
+    return lines.join("\n");
+  }
+
+  async function handleShare(): Promise<"shared" | "copied" | "cancelled"> {
+    if (pinnedEntries.length < 2) {
+      return "cancelled";
+    }
+    const hash = buildSnapshotHash(buildCompareSnapshotSummary(Date.now()));
+    const url =
+      hash === null
+        ? window.location.href
+        : `${window.location.origin}${window.location.pathname}${hash}`;
+    const text = buildCompareVerdictText(url);
+    const shareApi = typeof navigator !== "undefined" ? navigator : null;
+
+    if (shareApi !== null && typeof shareApi.share === "function") {
+      try {
+        if (typeof shareApi.canShare === "function") {
+          const probeFile = new File([new Uint8Array([0])], "probe.png", {
+            type: "image/png",
+          });
+          if (shareApi.canShare({ files: [probeFile] })) {
+            const winner =
+              pinnedEntries.find((entry) => entry.id === winnerId) ??
+              pinnedEntries.find((entry) => entry.id === activeCompareId) ??
+              pinnedEntries[0];
+            const looks: DecisionCardLook[] = pinnedEntries.map((entry) => ({
+              garmentTitle: entry.garmentTitle,
+              totalLatencyMs: entry.timingsMs.total,
+              cacheHit: entry.cacheHit,
+              creditsUsed: entry.creditsUsed,
+              fitNote: fitNotes[entry.garmentTitle],
+              isWinner: entry.id === winner?.id,
+            }));
+            const outcome = await renderDecisionCardBlob({
+              looks,
+              isDemo: !pinnedEntries.every((entry) => entry.mode === "live"),
+              creditsSaved: pinnedEntries.filter((entry) => entry.cacheHit).length,
+              timestamp: Date.now(),
+            });
+            const file = new File([outcome.blob], outcome.filename, {
+              type: "image/png",
+            });
+            if (shareApi.canShare({ files: [file] })) {
+              await shareApi.share({
+                title: "FitProof Studio · Try-on verdict",
+                text,
+                files: [file],
+              });
+              return "shared";
+            }
+          }
+        }
+        await shareApi.share({
+          title: "FitProof Studio · Try-on verdict",
+          text,
+          url,
+        });
+        return "shared";
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return "cancelled";
+        }
+        // Unsupported share data or environment: fall back to clipboard.
       }
     }
-    const metrics = deriveSessionMetrics(history);
-    const snapshot: SnapshotSummary = {
-      version: "1",
-      mode: backendMode === "live" ? "live" : "demo",
-      runs: metrics.totalRuns,
-      coldRuns: metrics.coldRuns,
-      cacheHits: metrics.cacheHits,
-      p50TotalMs: metrics.p50TotalMs,
-      p95TotalMs: metrics.p95TotalMs,
-      speedupLabel: formatSpeedupFactor(metrics.cacheSpeedupFactor),
-      creditsSaved: metrics.creditsSaved,
-      preflightSavedBytes: metrics.preflightSavedBytes,
-      preflightSavedPct: metrics.preflightSavedPercent,
-      generatedAt: Date.now(),
-      ...(winnerEntry !== null ? { winnerTitle: winnerEntry.garmentTitle } : {}),
-      ...(Object.keys(pinnedNotes).length > 0 ? { fitNotes: pinnedNotes } : {}),
-    };
-    const hash = buildSnapshotHash(snapshot);
-    if (hash !== null) {
-      lines.push(
-        `Snapshot: ${window.location.origin}${window.location.pathname}${hash}`,
-      );
+
+    try {
+      if (
+        shareApi !== null &&
+        shareApi.clipboard !== undefined &&
+        typeof shareApi.clipboard.writeText === "function"
+      ) {
+        await shareApi.clipboard.writeText(text);
+        return "copied";
+      }
+    } catch {
+      // Clipboard unavailable.
     }
+    return "cancelled";
+  }
+
+  async function handleCopyCompareSummary(): Promise<boolean> {
+    if (pinnedEntries.length < 2) {
+      return false;
+    }
+    const snapshot = buildCompareSnapshotSummary(Date.now());
+    const hash = buildSnapshotHash(snapshot);
+    const url =
+      hash === null
+        ? null
+        : `${window.location.origin}${window.location.pathname}${hash}`;
+    const text = buildCompareVerdictText(url);
     try {
       if (
         typeof navigator === "undefined" ||
@@ -615,7 +725,7 @@ export default function Home() {
       ) {
         return false;
       }
-      await navigator.clipboard.writeText(lines.join("\n"));
+      await navigator.clipboard.writeText(text);
       showToast("Compare summary copied");
       return true;
     } catch {
@@ -1891,6 +2001,8 @@ export default function Home() {
           onInspect={handleInspectCompare}
           onExportVerdict={handleExportVerdict}
           verdictBusy={verdictBusy}
+          snapshotUrl={compareSnapshotUrl}
+          onShare={handleShare}
         />
 
         <section
