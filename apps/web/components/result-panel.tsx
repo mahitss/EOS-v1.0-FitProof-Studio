@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Badge, type BadgeTone } from "@/components/ui";
 import { BeforeAfterSlider } from "@/components/before-after-slider";
 import { LatencyWaterfall } from "@/components/latency-waterfall";
@@ -9,7 +9,7 @@ import {
   openVerifiedUrlInNewTab,
   triggerBlobDownload,
 } from "@/lib/download";
-import { formatDuration, safeHttpUrl } from "@/lib/format";
+import { classNames, formatDuration, safeHttpUrl } from "@/lib/format";
 import type { PreflightSavings } from "@/lib/history";
 import { saveLookbookCardPng } from "@/lib/lookbook-card";
 import type { RunFailure, RunState } from "@/lib/run";
@@ -18,6 +18,12 @@ import type { CompleteEvent, TryOnEvent } from "@/lib/types";
 export type ResultLookbookInfo = {
   garmentTitle: string;
   preflightSavings: PreflightSavings | null;
+};
+
+export type GarmentOption = {
+  id: string;
+  shortLabel: string;
+  label: string;
 };
 
 type ResultPanelProps = {
@@ -31,6 +37,14 @@ type ResultPanelProps = {
   lookbook?: ResultLookbookInfo | null;
   /** Reports tactile confirmations such as a saved 1200x630 PNG card. */
   onToast?: (message: string) => void;
+  /** One-click garment swap options shown only after a completed run (M033.1). */
+  garmentOptions?: ReadonlyArray<GarmentOption>;
+  activeGarmentId?: string | null;
+  onSwitchGarment?: (id: string) => void;
+  garmentSwitchBusy?: boolean;
+  /** Pin toggle for the current completed result (M033.1). */
+  pinned?: boolean;
+  onTogglePin?: () => void;
 };
 
 const PIPELINE_STAGES = [
@@ -47,7 +61,7 @@ type BadgeItem = { tone: BadgeTone; label: string };
 function IdleState() {
   return (
     <div
-      className="flex min-h-[320px] flex-col items-center justify-center gap-3 p-6"
+      className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-3 p-6"
       data-hero-preview="true"
     >
       <span
@@ -123,12 +137,16 @@ function CompleteView({
   completedAt,
   lookbook,
   onToast,
+  pinButton,
+  garmentSwitcher,
 }: {
   result: CompleteEvent;
   personPreviewUrl: string | null;
   completedAt?: number | null;
   lookbook?: ResultLookbookInfo | null;
   onToast?: (message: string) => void;
+  pinButton?: ReactNode;
+  garmentSwitcher?: ReactNode;
 }) {
   const liveUrl = safeHttpUrl(result.result_url);
   const isLiveImage = !result.is_demo && liveUrl !== null;
@@ -283,14 +301,19 @@ function CompleteView({
       />
 
       <div className="mt-4">
-        <BeforeAfterSlider
-          beforeSrc={personPreviewUrl}
-          afterSrc={isLiveImage ? liveUrl : null}
-          beforeAlt="Original person photo, before the try-on"
-          afterAlt="AI-generated try-on preview"
-          beforeLabel="Before · your photo"
-          afterLabel={isLiveImage ? "After · AI preview" : "After · demo"}
-        />
+        <div
+          key={result.result_url || String(result.timings_ms.total)}
+          className="compare-crossfade"
+        >
+          <BeforeAfterSlider
+            beforeSrc={personPreviewUrl}
+            afterSrc={isLiveImage ? liveUrl : null}
+            beforeAlt="Original person photo, before the try-on"
+            afterAlt="AI-generated try-on preview"
+            beforeLabel="Before · your photo"
+            afterLabel={isLiveImage ? "After · AI preview" : "After · demo"}
+          />
+        </div>
 
         <p
           data-proof-receipt="true"
@@ -298,6 +321,7 @@ function CompleteView({
         >
           {buildProofReceipt(result, lookbook)}
         </p>
+        {garmentSwitcher}
 
         {isLiveImage && liveUrl !== null ? (
           <>
@@ -341,6 +365,7 @@ function CompleteView({
                 {saveBusy ? "Preparing…" : "Save / Open Result"}
               </button>
               {saveCardButton}
+              {pinButton}
               <a
                 href={liveUrl}
                 target="_blank"
@@ -376,6 +401,7 @@ function CompleteView({
         {!(isLiveImage && liveUrl !== null) ? (
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             {saveCardButton}
+            {pinButton}
             <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-paper/35">
               1200×630 PNG · rendered locally
             </span>
@@ -593,6 +619,12 @@ export function ResultPanel({
   completedAt = null,
   lookbook = null,
   onToast,
+  garmentOptions = [],
+  activeGarmentId = null,
+  onSwitchGarment,
+  garmentSwitchBusy = false,
+  pinned = false,
+  onTogglePin,
 }: ResultPanelProps) {
   if (run.status === "idle") {
     return <IdleState />;
@@ -615,6 +647,56 @@ export function ResultPanel({
     run.status === "complete"
       ? 100
       : Math.round(((Math.max(0, stageIndex) + 1) / PIPELINE_STAGES.length) * 100);
+
+  const pinButton =
+    onTogglePin !== undefined ? (
+      <button
+        type="button"
+        onClick={onTogglePin}
+        aria-pressed={pinned}
+        data-pin-toggle="true"
+        className={classNames(
+          "inline-flex h-9 items-center rounded-sm border px-3 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid",
+          pinned
+            ? "border-acid/60 bg-acid/[0.12] text-acid"
+            : "border-paper/20 text-paper/65 hover:border-acid/50 hover:text-acid",
+        )}
+      >
+        {pinned ? "Pinned ✓" : "Pin to lookbook"}
+      </button>
+    ) : null;
+
+  const garmentSwitcher =
+    run.status === "complete" &&
+    onSwitchGarment !== undefined &&
+    garmentOptions.length > 0 ? (
+      <div
+        data-garment-switcher="true"
+        className="mt-2 flex flex-wrap items-center gap-2"
+      >
+        {garmentOptions.map((option) => {
+          const active = option.id === activeGarmentId;
+          return (
+            <button
+              key={option.id}
+              type="button"
+              data-switch-garment={option.id}
+              aria-pressed={active}
+              disabled={garmentSwitchBusy}
+              onClick={() => onSwitchGarment(option.id)}
+              className={classNames(
+                "inline-flex h-7 items-center rounded-full border px-2.5 font-mono text-[9px] uppercase tracking-[0.12em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-wait disabled:opacity-50",
+                active
+                  ? "border-acid/60 bg-acid text-ink"
+                  : "border-paper/15 text-paper/60 hover:border-acid/50 hover:text-acid",
+              )}
+            >
+              {option.shortLabel}
+            </button>
+          );
+        })}
+      </div>
+    ) : null;
 
   return (
     <div className="relative p-5 sm:p-6">
@@ -646,7 +728,7 @@ export function ResultPanel({
             data-result-skeleton="true"
             data-skeleton-active={shimmerActive ? "true" : "false"}
             data-skeleton-stage={activeStage}
-            className="result-skeleton mt-4 flex aspect-[4/5] max-h-[380px] flex-col items-center justify-center gap-3 rounded-lg border border-paper/12 bg-ink-2 p-6 text-center"
+            className="result-skeleton mt-4 flex aspect-[4/5] w-full flex-col items-center justify-center gap-3 rounded-lg border border-paper/12 bg-ink-2 p-6 text-center"
           >
             <span
               aria-hidden="true"
@@ -680,6 +762,8 @@ export function ResultPanel({
           completedAt={completedAt}
           lookbook={lookbook}
           onToast={onToast}
+          pinButton={pinButton}
+          garmentSwitcher={garmentSwitcher}
         />
       ) : null}
 

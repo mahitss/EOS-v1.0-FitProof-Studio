@@ -13,7 +13,12 @@ import {
   saveWalkthroughDismissed,
 } from "@/components/judge-walkthrough";
 import { PrivacyProof } from "@/components/privacy-proof";
-import { ResultPanel, type ResultLookbookInfo } from "@/components/result-panel";
+import {
+  ResultPanel,
+  type GarmentOption,
+  type ResultLookbookInfo,
+} from "@/components/result-panel";
+import { CompareStrip } from "@/components/compare-strip";
 import { RunHistory, type BenchmarkControl } from "@/components/run-history";
 import { ShortcutsModal } from "@/components/shortcuts-modal";
 import { ShowcaseModal } from "@/components/showcase-modal";
@@ -32,7 +37,19 @@ import { TitleBuilder } from "@/components/title-builder";
 import { UploadCard } from "@/components/upload-card";
 import { Badge, Panel, PanelHeading, type BadgeTone } from "@/components/ui";
 import { API_CONFIGURED } from "@/lib/api";
-import { classNames, isAbortError, safeHttpUrl } from "@/lib/format";
+import {
+  classNames,
+  formatBytes,
+  formatDuration,
+  isAbortError,
+  safeHttpUrl,
+} from "@/lib/format";
+import {
+  saveContactSheetPng,
+  type ContactSheetOutfit,
+} from "@/lib/lookbook-card";
+import { runSourceLabel } from "@/lib/history";
+import { scoreTitleQuality } from "@/lib/title";
 import { deriveSessionMetrics, formatLatencyMs, formatSpeedupFactor } from "@/lib/session-metrics";
 import {
   readSnapshotFromLocation,
@@ -207,6 +224,11 @@ export default function Home() {
   );
   const [underHoodOpen, setUnderHoodOpen] = useState(false);
   const [studioTab, setStudioTab] = useState<StudioTab>("result");
+  // M033.1: pinned looks (max 3) for side-by-side commerce comparison.
+  const [pinnedIds, setPinnedIds] = useState<string[]>([]);
+  const [activeCompareId, setActiveCompareId] = useState<string | null>(null);
+  const [garmentSwitchBusy, setGarmentSwitchBusy] = useState(false);
+  const [compareExportBusy, setCompareExportBusy] = useState(false);
   // Soft, temporary guidance ring around the manual 18+ consent checkbox after
   // a sample fills both photos. Never auto-checks consent.
   const [consentHintActive, setConsentHintActive] = useState(false);
@@ -415,6 +437,150 @@ export default function Home() {
             activeRunEntry?.preflightSavings ?? fallbackPreflightSavings,
         }
       : null;
+  // M033.1 derived commerce comparison state (renders only after a run).
+  const garmentOptions: GarmentOption[] = SAMPLE_PAIRS.map((sample) => ({
+    id: sample.id,
+    shortLabel: sample.shortLabel,
+    label: sample.label,
+  }));
+  const pinnedEntries: RunHistoryEntry[] = pinnedIds
+    .map((id) => history.find((entry) => entry.id === id))
+    .filter((entry): entry is RunHistoryEntry => entry !== undefined);
+  const compareEntry =
+    activeCompareId === null
+      ? null
+      : (pinnedEntries.find((entry) => entry.id === activeCompareId) ?? null);
+  const displayedRun: RunState =
+    run.status === "complete" && compareEntry !== null
+      ? {
+          status: "complete",
+          runId: compareEntry.timestamp,
+          startedAt: compareEntry.timestamp,
+          finishedAt: compareEntry.timestamp,
+          events: [],
+          result: {
+            stage: "complete",
+            elapsed_ms: compareEntry.timingsMs.total,
+            message:
+              compareEntry.mode === "demo"
+                ? "Pinned demo look from this browser session."
+                : "Pinned live look from this browser session.",
+            result_url: compareEntry.resultUrl,
+            is_demo: compareEntry.mode === "demo",
+            cache_hit: compareEntry.cacheHit,
+            credits_used: compareEntry.creditsUsed,
+            credits_remaining: 0,
+            timings_ms: compareEntry.timingsMs,
+          },
+        }
+      : run;
+  const displayedLookbook: ResultLookbookInfo | null =
+    compareEntry !== null
+      ? {
+          garmentTitle: compareEntry.garmentTitle,
+          preflightSavings: compareEntry.preflightSavings,
+        }
+      : lookbookInfo;
+  const currentPinnedId = compareEntry?.id ?? activeRunEntry?.id ?? null;
+  const isCurrentPinned =
+    currentPinnedId !== null && pinnedIds.includes(currentPinnedId);
+
+  function togglePin(entryId: string): void {
+    setPinnedIds((previous) =>
+      previous.includes(entryId)
+        ? previous.filter((id) => id !== entryId)
+        : [...previous.slice(-2), entryId],
+    );
+  }
+
+  function handleSelectCompare(id: string): void {
+    setActiveCompareId((previous) => (previous === id ? null : id));
+    setStudioTab("result");
+  }
+
+  async function handleSwitchGarment(id: string): Promise<void> {
+    if (busy || person === null) {
+      return;
+    }
+    const sample = SAMPLE_PAIRS.find((item) => item.id === id);
+    if (sample === undefined || sample.id === activeSampleId) {
+      return;
+    }
+    setGarmentSwitchBusy(true);
+    setActiveCompareId(null);
+    try {
+      const file = await fetchSampleBlob(
+        sample.garmentSrc,
+        sample.garmentFileName,
+      );
+      const nextGarment = await optimizeImage(file);
+      const preset = TITLE_PRESETS.find((item) => item.id === sample.presetId);
+      const nextTitle = preset !== undefined ? assembleTitle(preset.fields) : title;
+      // Person photo and manual 18+ consent stay untouched: zero re-upload.
+      setGarment(nextGarment);
+      setTitle(nextTitle);
+      setActiveSampleId(sample.id);
+      if (preset !== undefined) {
+        setActivePresetId(preset.id);
+        setTitlePresetSeed((previous) => ({
+          id: preset.id,
+          token: (previous?.token ?? 0) + 1,
+        }));
+      }
+      if (
+        consent &&
+        API_CONFIGURED &&
+        validateGarmentTitle(nextTitle).valid
+      ) {
+        await executeTryOnAttempt({
+          person,
+          garment: nextGarment,
+          title: nextTitle,
+          consent,
+        });
+      }
+    } catch {
+      // Silent failure; user can retry the chip.
+    } finally {
+      setGarmentSwitchBusy(false);
+    }
+  }
+
+  async function handleCompareExport(): Promise<void> {
+    if (pinnedEntries.length === 0 || compareExportBusy) {
+      return;
+    }
+    setCompareExportBusy(true);
+    try {
+      const outfits: ContactSheetOutfit[] = pinnedEntries.map((entry) => {
+        const quality = scoreTitleQuality(entry.garmentTitle);
+        return {
+          garmentTitle: entry.garmentTitle,
+          qualityScore: quality.score,
+          qualityLabel: quality.label,
+          bestLatencyLabel: formatDuration(entry.timingsMs.total),
+          cacheHitCount: entry.cacheHit ? 1 : 0,
+          preflightSavingsLabel: formatBytes(entry.preflightSavings.savedBytes),
+          source: runSourceLabel(entry),
+          resultImageUrl: entry.resultUrl.length > 0 ? entry.resultUrl : null,
+          isDemo: entry.mode === "demo",
+        };
+      });
+      const outcome = await saveContactSheetPng({
+        outfits,
+        p50TotalMs: null,
+        p95TotalMs: null,
+        creditsSaved: 0,
+        timestamp: 0,
+      });
+      showToast(`Pinned contact sheet saved · ${outcome.filename}`);
+    } catch {
+      // Silent failure; user can retry.
+    } finally {
+      setCompareExportBusy(false);
+    }
+  }
+
   const streaming = run.status === "streaming";
   const busy = streaming || benchmark.running;
   const inputsReady =
@@ -1283,7 +1449,7 @@ export default function Home() {
               P50 {formatLatencyMs(snapshot.p50TotalMs)} · P95{" "}
               {formatLatencyMs(snapshot.p95TotalMs)} · Credits saved{" "}
               {snapshot.creditsSaved} · Mode: {snapshot.mode} · Generated{" "}
-              {new Date(snapshot.generatedAt ?? Date.now()).toISOString()}
+              {new Date(snapshot.generatedAt ?? 0).toISOString()}
             </p>
             <p className="mt-1 text-xs leading-5 text-paper/45">
               This is read-only metadata only — no photos or image bytes are
@@ -1513,18 +1679,39 @@ export default function Home() {
                 resetKeys={[studioResetToken]}
               >
                 <ResultPanel
-                  run={run}
+                  run={displayedRun}
                   personPreviewUrl={person !== null ? personPreviewUrl : null}
                   canRetry={canGenerate}
                   onRetry={() => void runTryOn()}
-                  completedAt={resultCompletedAt}
-                  lookbook={lookbookInfo}
+                  completedAt={
+                    compareEntry !== null ? compareEntry.timestamp : resultCompletedAt
+                  }
+                  lookbook={displayedLookbook}
                   onToast={showToast}
+                  garmentOptions={garmentOptions}
+                  activeGarmentId={activeSampleId}
+                  onSwitchGarment={(id) => void handleSwitchGarment(id)}
+                  garmentSwitchBusy={garmentSwitchBusy}
+                  pinned={isCurrentPinned}
+                  onTogglePin={() => {
+                    if (currentPinnedId !== null) {
+                      togglePin(currentPinnedId);
+                    }
+                  }}
                 />
               </StudioErrorBoundary>
             </Panel>
           </div>
         </div>
+
+        <CompareStrip
+          entries={pinnedEntries}
+          activeId={activeCompareId}
+          onSelect={handleSelectCompare}
+          onExport={() => void handleCompareExport()}
+          exportBusy={compareExportBusy}
+          personPreviewUrl={person !== null ? personPreviewUrl : null}
+        />
 
         <section
           data-under-the-hood="true"

@@ -170,6 +170,17 @@ table td, table th {
       background-color 200ms ease,
       box-shadow 200ms ease;
   }
+  .compare-crossfade {
+    animation: compareCrossfade 240ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+  @keyframes compareCrossfade {
+    from {
+      opacity: 0.35;
+    }
+    to {
+      opacity: 1;
+    }
+  }
 
   @keyframes toastRise {
     from {
@@ -184,7 +195,8 @@ table td, table th {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .toast-enter {
+  .toast-enter,
+  .compare-crossfade {
     animation: none !important;
   }
   .studio-tab-button::after,
