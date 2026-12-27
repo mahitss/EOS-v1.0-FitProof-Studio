@@ -12,6 +12,7 @@ import { TITLE_PRESETS } from "@/lib/title";
 export type SamplePair = {
   id: string;
   label: string;
+  shortLabel: string;
   detail: string;
   personSrc: string;
   garmentSrc: string;
@@ -25,6 +26,7 @@ export const SAMPLE_PAIRS: readonly SamplePair[] = [
   {
     id: "camel-oversized-coat",
     label: "Camel Oversized Coat",
+    shortLabel: "Camel Coat",
     detail: "Camel · Wool blend · Oversized · Coat",
     personSrc: "/samples/person-1.png",
     garmentSrc: "/samples/garment-1.png",
@@ -35,6 +37,7 @@ export const SAMPLE_PAIRS: readonly SamplePair[] = [
   {
     id: "white-fitted-tee",
     label: "White Fitted Tee",
+    shortLabel: "White Tee",
     detail: "White · Cotton · Fitted · Tee",
     personSrc: "/samples/person-2.png",
     garmentSrc: "/samples/garment-2.png",
@@ -45,6 +48,7 @@ export const SAMPLE_PAIRS: readonly SamplePair[] = [
   {
     id: "black-midi-dress",
     label: "Black Midi Dress",
+    shortLabel: "Midi Dress",
     detail: "Black · Silk satin · Midi · Dress",
     personSrc: "/samples/person-3.png",
     garmentSrc: "/samples/garment-3.png",
@@ -73,6 +77,8 @@ type SampleGalleryProps = {
   activePresetId?: string | null;
   /** Compact single-row presentation for the above-the-fold studio (M028.1). */
   compact?: boolean;
+  /** Optional small Reset action shown beside compact sample pills (M031.1). */
+  onReset?: () => void;
 };
 
 async function fetchSampleFile(
@@ -95,6 +101,7 @@ export function SampleGallery({
   activeSampleId = null,
   activePresetId = null,
   compact = false,
+  onReset,
 }: SampleGalleryProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -235,57 +242,57 @@ export function SampleGallery({
         compact ? "px-4 py-1.5" : "px-5 py-4 sm:px-6",
       )}
     >
-      <div className="flex flex-nowrap items-center justify-between gap-2.5 whitespace-nowrap">
-        <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper/55">
-          {compact ? "Sample pairs" : "Sample pairs (for quick testing)"}
-        </h3>
-        <div className="flex shrink-0 items-center gap-2.5">
-          <span className="hidden font-mono text-[9px] uppercase tracking-[0.16em] text-paper/30 sm:inline">
-            Local generated fixtures
-          </span>
-          <button
-            type="button"
-            onClick={() => void handleCopyLink()}
-            disabled={!canCopyLink}
-            aria-label="Copy share link"
-            title={
-              canCopyLink
-                ? "Copy a whitelisted ?sample= or ?preset= deep link"
-                : "Load a sample pair or pick a title preset to copy a share link"
-            }
-            className="inline-flex h-7 items-center rounded-sm border border-paper/20 px-2.5 font-mono text-[9px] uppercase tracking-[0.14em] text-paper/70 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-35"
-          >
-            {copied ? "Copied ✓" : "Copy link"}
-          </button>
-        </div>
-      </div>
       {!compact ? (
-        <p className="mt-1.5 max-w-prose text-xs leading-5 text-paper/45">
-          Clean, locally stored mannequin + garment demo fixtures — not live user
-          photos. Loading a card runs both images through the same browser
-          pre-flight optimizer and fills its title preset.{" "}
-          <span className="text-paper/65">
-            Tick the 18+ consent box yourself before running.
-          </span>
-        </p>
-      ) : null}
-      {copyError !== null ? (
-        <p
-          role="alert"
-          className="mt-2 text-xs leading-5 text-coral"
-        >
-          {copyError}
-        </p>
+        <>
+          <div className="flex flex-nowrap items-center justify-between gap-2.5 whitespace-nowrap">
+            <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper/55">
+              Sample pairs (for quick testing)
+            </h3>
+            <div className="flex shrink-0 items-center gap-2.5">
+              <span className="hidden font-mono text-[9px] uppercase tracking-[0.16em] text-paper/30 sm:inline">
+                Local generated fixtures
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleCopyLink()}
+                disabled={!canCopyLink}
+                aria-label="Copy share link"
+                title={
+                  canCopyLink
+                    ? "Copy a whitelisted ?sample= or ?preset= deep link"
+                    : "Load a sample pair or pick a title preset to copy a share link"
+                }
+                className="inline-flex h-7 items-center rounded-sm border border-paper/20 px-2.5 font-mono text-[9px] uppercase tracking-[0.14em] text-paper/70 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                {copied ? "Copied ✓" : "Copy link"}
+              </button>
+            </div>
+          </div>
+          <p className="mt-1.5 max-w-prose text-xs leading-5 text-paper/45">
+            Clean, locally stored mannequin + garment demo fixtures — not live user
+            photos. Loading a card runs both images through the same browser
+            pre-flight optimizer and fills its title preset.{" "}
+            <span className="text-paper/65">
+              Tick the 18+ consent box yourself before running.
+            </span>
+          </p>
+          {copyError !== null ? (
+            <p role="alert" className="mt-2 text-xs leading-5 text-coral">
+              {copyError}
+            </p>
+          ) : null}
+        </>
       ) : null}
 
-      <div
-        role="group"
-        aria-label="Sample pairs for quick testing"
-        className={classNames(
-          "gap-2.5",
-          compact ? "mt-2 flex flex-wrap sm:flex-nowrap" : "mt-3 grid sm:grid-cols-3",
-        )}
-      >
+      <div className={compact ? "flex flex-wrap items-center gap-2.5" : undefined}>
+        <div
+          role="group"
+          aria-label="Sample pairs for quick testing"
+          className={classNames(
+            "gap-2.5",
+            compact ? "flex flex-wrap sm:flex-nowrap" : "mt-3 grid sm:grid-cols-3",
+          )}
+        >
         {SAMPLE_PAIRS.map((sample) => {
           const loading = busyId === sample.id;
           return (
@@ -346,7 +353,7 @@ export function SampleGallery({
                     compact ? "whitespace-nowrap" : "break-words",
                   )}
                 >
-                  {sample.label}
+                  {compact ? sample.shortLabel : sample.label}
                 </span>
                 {!compact ? (
                   <>
@@ -361,7 +368,20 @@ export function SampleGallery({
               </span>
             </button>
           );
-        })}
+          })}
+        </div>
+        {compact && onReset ? (
+          <button
+            type="button"
+            onClick={onReset}
+            data-quick-start-action="reset"
+            aria-label="Reset studio"
+            title="Clear photos, title, consent and result"
+            className="ml-auto inline-flex h-9 shrink-0 items-center rounded-full border border-paper/20 px-3 font-mono text-[10px] uppercase tracking-[0.14em] text-paper/55 transition-colors hover:border-coral/50 hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+          >
+            Reset
+          </button>
+        ) : null}
       </div>
 
       {error !== null ? (

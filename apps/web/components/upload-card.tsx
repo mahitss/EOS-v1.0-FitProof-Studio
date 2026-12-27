@@ -19,9 +19,9 @@ import { FadeImage } from "@/components/fade-image";
 
 type UploadCardProps = {
   fieldId: string;
-  index: string;
+  index?: string;
   label: string;
-  hint: string;
+  hint?: string;
   value: PreflightResult | null;
   onChange: (next: PreflightResult | null) => void;
   disabled?: boolean;
@@ -174,10 +174,13 @@ export function UploadCard({
     <div className="studio-card rounded-lg border border-paper/[0.09] bg-ink/40 p-3">
       <div className="flex items-baseline justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-paper/45">
-            <span className="text-acid">{index}</span> · {label}
+          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-paper/55">
+            {index ? <span className="text-acid">{index} · </span> : null}
+            {label}
           </p>
-          <p className="mt-0.5 truncate text-xs leading-5 text-paper/55">{hint}</p>
+          {hint ? (
+            <p className="mt-0.5 truncate text-xs leading-5 text-paper/55">{hint}</p>
+          ) : null}
         </div>
         {value !== null ? (
           <span
@@ -318,7 +321,6 @@ export function UploadCard({
               disabled={disabled}
               onChange={handleInputChange}
               aria-label={`Upload ${label}`}
-              aria-describedby={`${fieldId}-help`}
               className="absolute inset-0 h-full w-full cursor-pointer rounded-md opacity-0 focus-visible:outline-none disabled:cursor-not-allowed"
             />
             <svg
@@ -335,12 +337,7 @@ export function UploadCard({
               <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" strokeLinecap="round" strokeLinejoin="round" />
               <path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" strokeLinecap="round" />
             </svg>
-            <p className="text-xs text-paper/75">
-              {dragging ? "Drop to pre-flight" : "Drop image or browse"}
-            </p>
-            <p id={`${fieldId}-help`} className="whitespace-nowrap font-mono text-[9px] leading-4 tracking-[0.06em] text-paper/40">
-              JPEG/PNG · EXIF stripped · ≤ 4 MB
-            </p>
+            <p className="text-xs text-paper/75">Drop or browse</p>
           </div>
         )}
 

@@ -10,7 +10,6 @@ import {
 import { BackendStatus } from "@/components/backend-status";
 import {
   JudgeWalkthrough,
-  loadWalkthroughDismissed,
   saveWalkthroughDismissed,
 } from "@/components/judge-walkthrough";
 import { PrivacyProof } from "@/components/privacy-proof";
@@ -234,7 +233,8 @@ export default function Home() {
     setShowcaseEntry(entry);
     setShowcaseOpen(true);
   }
-  const [walkthroughDismissed, setWalkthroughDismissed] = useState(false);
+  // M031.1: hidden by default; restartable from footer / ? help / palette.
+  const [walkthroughDismissed, setWalkthroughDismissed] = useState(true);
   // Bumped on Reset studio to remount the upload cards, sample gallery and
   // title builder so their internal state (errors, pending preflight, direct
   // edit fields) starts fresh.
@@ -269,13 +269,6 @@ export default function Home() {
     historyRef.current = loaded;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- safe storage is an external store that can only be read on the client after mount
     setHistory(loaded);
-  }, []);
-
-  useEffect(() => {
-    // Walkthrough dismissal is persisted through safe storage; read it after
-    // mount so SSR and the first client render agree.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- safe storage is an external store that can only be read on the client after mount
-    setWalkthroughDismissed(loadWalkthroughDismissed());
   }, []);
 
   useEffect(() => {
@@ -463,23 +456,6 @@ export default function Home() {
     message: benchmark.message,
     disabledReason: benchmarkDisabledReason,
   };
-
-  const missing: string[] = [];
-  if (!API_CONFIGURED) {
-    missing.push("NEXT_PUBLIC_API_URL configured for this build");
-  }
-  if (person === null) {
-    missing.push("person photo");
-  }
-  if (garment === null) {
-    missing.push("garment photo");
-  }
-  if (!titleCheck.valid) {
-    missing.push("a valid garment title");
-  }
-  if (!consent) {
-    missing.push("18+ consent");
-  }
 
   function handlePersonChange(next: PreflightResult | null): void {
     setPerson(next);
@@ -1334,83 +1310,11 @@ export default function Home() {
         ) : null}
 
         <section className="mx-auto max-w-[1440px] px-5 pb-1 pt-2 sm:px-8 sm:pt-3">
-          <p className="font-mono text-[10px] uppercase tracking-[0.26em] text-paper/45">
-            FitProof Studio{" "}
-            <span className="text-paper/25">/</span> HackTheFashion &apos;26 ·
-            Try-On Commerce
-          </p>
-          <h1 className="mt-1 font-display text-[2.5rem] leading-[0.98] tracking-[-0.02em] text-paper sm:text-[2.75rem]">
+          <h1 className="font-display text-[2.5rem] leading-[0.98] tracking-[-0.02em] text-paper sm:text-[2.75rem]">
             Try it on <span className="italic text-acid">before</span> you check
             out.
           </h1>
-          <p className="mt-1 max-w-xl text-xs leading-5 text-paper/55 sm:text-sm">
-            Two photos, browser pre-flight, live SSE — honest demo or Clothsy
-            preview.
-          </p>
         </section>
-
-        {run.status !== "complete" ? (
-          <div className="mx-auto max-w-[1440px] px-5 pb-2 sm:px-8">
-            <div
-              data-quick-start="true"
-              role="region"
-              aria-label="Quick start"
-              className="flex flex-wrap items-center gap-2 rounded-lg border border-paper/10 bg-paper/[0.025] px-3 py-1.5 sm:flex-nowrap sm:gap-2.5"
-            >
-              <span className="hidden font-mono text-[9px] uppercase tracking-[0.2em] text-paper/40 sm:inline">
-                Quick start
-              </span>
-              <button
-                type="button"
-                data-quick-start-action="sample-1"
-                onClick={() => void handleLoadSample1()}
-                disabled={busy || !API_CONFIGURED}
-                title="Load Sample #1 through browser pre-flight. 18+ consent stays unchecked."
-                className="inline-flex h-8 items-center rounded-sm border border-acid/45 bg-acid/[0.06] px-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-acid transition-colors hover:bg-acid hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Load Sample #1
-              </button>
-              <button
-                type="button"
-                data-quick-start-action="showcase"
-                onClick={() => setShowcaseOpen(true)}
-                aria-haspopup="dialog"
-                aria-expanded={showcaseOpen}
-                aria-keyshortcuts="S"
-                aria-label="Open Showcase (S)"
-                title="Open the editorial showcase presentation (S)"
-                className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-paper/15 bg-ink px-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-paper/70 transition-colors hover:border-acid/50 hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
-              >
-                Open Showcase{" "}
-                <kbd
-                  aria-hidden="true"
-                  className="rounded-sm border border-paper/15 px-1.5 py-0.5 font-mono text-[9px] normal-case tracking-[0.06em] text-paper/45"
-                >
-                  S
-                </kbd>
-              </button>
-              <button
-                type="button"
-                data-quick-start-action="command-palette"
-                onClick={() => setCommandPaletteOpen(true)}
-                aria-haspopup="dialog"
-                aria-expanded={commandPaletteOpen}
-                aria-keyshortcuts="Control+K Meta+K"
-                aria-label="Command Palette (Ctrl/Cmd+K)"
-                title="Open the command palette (Ctrl/Cmd+K)"
-                className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-paper/15 bg-ink px-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-paper/70 transition-colors hover:border-acid/50 hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
-              >
-                Command Palette{" "}
-                <kbd
-                  aria-hidden="true"
-                  className="rounded-sm border border-paper/15 px-1.5 py-0.5 font-mono text-[9px] normal-case tracking-[0.06em] text-paper/45"
-                >
-                  Ctrl/Cmd+K
-                </kbd>
-              </button>
-            </div>
-          </div>
-        ) : null}
 
         <div
           data-studio-workspace="true"
@@ -1418,21 +1322,6 @@ export default function Home() {
         >
           <div>
             <Panel>
-              <PanelHeading
-                index="01 / Studio"
-                title="Create your preview"
-                compact
-                action={
-                  <button
-                    type="button"
-                    onClick={handleResetStudio}
-                    title="Clear both photos, title, 18+ consent and the active result; cancels any run in flight. Run history is cleared separately."
-                    className="inline-flex h-8 items-center rounded-sm border border-paper/20 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/70 transition-colors hover:border-coral/50 hover:text-coral focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
-                  >
-                    Reset studio
-                  </button>
-                }
-              />
               <StudioErrorBoundary
                 section="Inputs & browser pre-flight"
                 onResetStudio={handleResetStudio}
@@ -1445,15 +1334,14 @@ export default function Home() {
                   initialSampleId={deepLinkSampleId}
                   activeSampleId={activeSampleId}
                   activePresetId={activePresetId}
+                  onReset={handleResetStudio}
                   compact
                 />
                 <div className="grid gap-3 px-4 pb-3 sm:grid-cols-2">
                   <UploadCard
                     key={`person-upload-${studioResetToken}`}
                     fieldId="person-image"
-                    index="1A"
-                    label="Person photo"
-                    hint="Front-facing, good light"
+                    label="Person"
                     value={person}
                     onChange={handlePersonChange}
                     disabled={busy}
@@ -1461,9 +1349,7 @@ export default function Home() {
                   <UploadCard
                     key={`garment-upload-${studioResetToken}`}
                     fieldId="garment-image"
-                    index="1B"
-                    label="Garment photo"
-                    hint="Flat-lay or on-model"
+                    label="Garment"
                     value={garment}
                     onChange={handleGarmentChange}
                     disabled={busy}
@@ -1570,11 +1456,6 @@ export default function Home() {
                     ) : null}
                   </div>
 
-                  {!busy && missing.length > 0 ? (
-                    <p className="text-xs leading-5 text-paper/45">
-                      To generate: {missing.join(" · ")}.
-                    </p>
-                  ) : null}
                   {run.status === "complete" && !benchmark.running ? (
                     <p className="text-xs leading-5 text-paper/45">
                       Click Generate again on unchanged inputs to exercise the
@@ -1621,12 +1502,11 @@ export default function Home() {
             className="scroll-mt-6 lg:sticky lg:top-6"
           >
             <Panel>
-              <PanelHeading
-                index="02 / Live run"
-                title="Pipeline & preview"
-                compact
-                action={<RunStatusPill status={run.status} />}
-              />
+              {run.status !== "idle" ? (
+                <div className="flex justify-end px-4 py-2">
+                  <RunStatusPill status={run.status} />
+                </div>
+              ) : null}
               <StudioErrorBoundary
                 section="Result panel & Canvas export"
                 onResetStudio={handleResetStudio}
@@ -1639,7 +1519,6 @@ export default function Home() {
                   onRetry={() => void runTryOn()}
                   completedAt={resultCompletedAt}
                   lookbook={lookbookInfo}
-                  onLoadSample={handleLoadSample1}
                   onToast={showToast}
                 />
               </StudioErrorBoundary>
@@ -1861,10 +1740,6 @@ export default function Home() {
 
       <footer className="border-t border-paper/10">
         <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-5 py-6 text-xs leading-5 text-paper/40 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <p>
-            FitProof Studio — try-on commerce preview. Live previews are
-            AI-generated and illustrative only.
-          </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {walkthroughDismissed ? (
               <button
@@ -1874,11 +1749,11 @@ export default function Home() {
                 title="Bring back the 3-step guided judge walkthrough"
                 className="font-mono text-[10px] uppercase tracking-[0.16em] text-paper/45 underline decoration-paper/20 underline-offset-4 transition-colors hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
               >
-                Restart tour
+                Tour
               </button>
             ) : null}
             <p className="font-mono text-[10px] uppercase tracking-[0.18em]">
-              M030.1 · Craft &amp; tactile micro-polish pass
+              M031.1
             </p>
           </div>
         </div>

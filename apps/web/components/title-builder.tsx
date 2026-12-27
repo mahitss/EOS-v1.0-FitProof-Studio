@@ -214,10 +214,6 @@ export function TitleBuilder({
   return (
     <div className="p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm leading-6 text-paper/60">
-          Start from a one-click preset, assemble a precise garment title from
-          four guided parts, or switch to direct editing.
-        </p>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -245,13 +241,10 @@ export function TitleBuilder({
       </div>
 
       <div className="mt-4">
-        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper/40">
-          Quick presets
-        </p>
         <div
           role="group"
           aria-label="Garment title presets"
-          className="mt-2 flex flex-wrap gap-2"
+          className="flex flex-wrap gap-2"
         >
           {TITLE_PRESETS.map((preset) => {
             const active = !directEdit && selectedPresetId === preset.id;
@@ -356,9 +349,7 @@ export function TitleBuilder({
           {validation.title.length > 0 ? (
             validation.title
           ) : (
-            <span className="text-paper/30">
-              Your assembled title will appear here.
-            </span>
+            <span className="text-paper/30">—</span>
           )}
         </p>
         {!validation.valid && validation.length > 0 ? (
@@ -366,14 +357,6 @@ export function TitleBuilder({
             {validation.message}
           </p>
         ) : null}
-        {validation.length === 0 ? (
-          <p className="mt-1.5 text-xs leading-5 text-paper/40">
-            Pick a preset or combine color, fabric, cut and garment type — or
-            use direct edit. The quality score is advisory and never blocks
-            submission.
-          </p>
-        ) : null}
-
         {validation.length > 0 ? (
           <div className="mt-3 border-t border-paper/10 pt-3" aria-live="polite">
             <div className="flex flex-wrap items-center justify-between gap-2">
