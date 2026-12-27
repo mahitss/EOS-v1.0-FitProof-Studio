@@ -171,7 +171,7 @@ export function UploadCard({
           : "JPEG";
 
   return (
-    <div className="studio-card rounded-lg border border-paper/[0.09] bg-ink/40 p-3">
+    <div className="studio-card min-w-0 rounded-lg border border-paper/[0.09] bg-ink/40 p-3">
       <div className="flex items-baseline justify-between gap-2">
         <div className="min-w-0">
           <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-paper/55">

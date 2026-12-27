@@ -1320,7 +1320,7 @@ export default function Home() {
           data-studio-workspace="true"
           className="mx-auto grid max-w-[1440px] gap-5 px-5 pb-6 sm:px-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start"
         >
-          <div>
+          <div className="min-w-0">
             <Panel>
               <StudioErrorBoundary
                 section="Inputs & browser pre-flight"
@@ -1499,7 +1499,7 @@ export default function Home() {
           <div
             ref={resultCardRef}
             data-result-card="true"
-            className="scroll-mt-6 lg:sticky lg:top-6"
+            className="min-w-0 scroll-mt-6 lg:sticky lg:top-6"
           >
             <Panel>
               {run.status !== "idle" ? (

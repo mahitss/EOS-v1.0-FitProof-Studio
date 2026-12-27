@@ -11,7 +11,8 @@ import { FadeImage } from "@/components/fade-image";
 
 type BeforeAfterSliderProps = {
   beforeSrc: string | null;
-  afterSrc: string;
+  /** Empty string / null renders an honest demo placeholder (never a fake AI image). */
+  afterSrc: string | null;
   beforeAlt: string;
   afterAlt: string;
   beforeLabel?: string;
@@ -35,7 +36,8 @@ export function BeforeAfterSlider({
   const draggingRef = useRef(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [failedAfterSrc, setFailedAfterSrc] = useState<string | null>(null);
-  const afterFailed = failedAfterSrc === afterSrc;
+  const hasAfterImage = afterSrc !== null && afterSrc.length > 0;
+  const afterFailed = hasAfterImage && failedAfterSrc === afterSrc;
 
   function updateFromClientX(clientX: number): void {
     const rect = containerRef.current?.getBoundingClientRect();
@@ -140,13 +142,29 @@ export function BeforeAfterSlider({
             className="pointer-events-none absolute inset-0"
             style={{ clipPath: `inset(0 0 0 ${position}%)` }}
           >
-            <FadeImage
-              src={afterSrc}
-              alt={afterAlt}
-              draggable={false}
-              onError={() => setFailedAfterSrc(afterSrc)}
-              className="absolute inset-0 h-full w-full object-contain"
-            />
+            {hasAfterImage ? (
+              <FadeImage
+                src={afterSrc}
+                alt={afterAlt}
+                draggable={false}
+                onError={() => setFailedAfterSrc(afterSrc)}
+                className="absolute inset-0 h-full w-full object-contain"
+              />
+            ) : (
+              <div className="absolute inset-0 bg-ink-3">
+                <div className="absolute inset-y-0 right-0 flex w-1/2 flex-col items-center justify-center gap-2 p-4 text-center">
+                  <span
+                    aria-hidden="true"
+                    className="font-display text-2xl text-paper/25"
+                  >
+                    ◫
+                  </span>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-paper/45">
+                    Demo · no AI image
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-ink/90 p-6 text-center">
@@ -188,7 +206,7 @@ export function BeforeAfterSlider({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        aria-valuetext={`${percent}% revealed before photo, ${afterVisible}% AI preview`}
+        aria-valuetext={`${percent}% revealed before photo, ${afterVisible}% ${hasAfterImage ? "AI preview" : "demo placeholder"}`}
         onKeyDown={handleKeyDown}
         style={{ left: `${position}%` }}
         className={classNames(

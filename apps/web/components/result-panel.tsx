@@ -63,58 +63,6 @@ function IdleState() {
   );
 }
 
-function DemoCompletedCard({ result }: { result: CompleteEvent }) {
-  return (
-    <div className="rounded-md border border-amber-400/25 bg-amber-400/[0.04] p-4 sm:p-5">
-      <h3 className="font-display text-2xl leading-tight text-paper sm:text-3xl">
-        Pipeline complete — no live AI image was generated.
-      </h3>
-      <p className="mt-2 max-w-prose text-sm leading-6 text-paper/65">
-        The API is running in demo mode. The full M002.1 flow ran cleanly —
-        bounded validation, SHA-256 hashing, cache check, singleflight
-        coalescing, credit accounting and this live SSE telemetry stream —
-        using short simulated delays and without calling Clothsy&apos;s live API.
-        Because no try-on image exists for this run, none is shown and{" "}
-        <code className="font-mono text-paper/80">result_url</code> stays empty.
-      </p>
-      <ul className="mt-4 grid gap-2 text-sm leading-6 text-paper/70 sm:grid-cols-2">
-        <li className="flex gap-2">
-          <span aria-hidden="true" className="text-acid">
-            ✓
-          </span>
-          Both images validated (JPEG/PNG, ≤ 4 MB)
-        </li>
-        <li className="flex gap-2">
-          <span aria-hidden="true" className="text-acid">
-            ✓
-          </span>
-          Cache {result.cache_hit ? "hit" : "miss"} recorded by the API
-        </li>
-        <li className="flex gap-2">
-          <span aria-hidden="true" className="text-acid">
-            ✓
-          </span>
-          {result.credits_used === 0
-            ? "0 credits used"
-            : `${result.credits_used} credit${result.credits_used === 1 ? "" : "s"} used`}{" "}
-          · {result.credits_remaining} remaining
-        </li>
-        <li className="flex gap-2">
-          <span aria-hidden="true" className="text-acid">
-            ✓
-          </span>
-          SSE stages streamed live to this panel
-        </li>
-      </ul>
-      <p className="mt-4 text-xs leading-5 text-paper/45">
-        For a real AI-generated preview, run the API in live mode with a
-        Clothsy API key configured on the server. FitProof never fabricates a
-        demo image or result URL.
-      </p>
-    </div>
-  );
-}
-
 const RESULT_TTL_MS = 24 * 60 * 60 * 1000;
 
 function formatRemainingTime(remainingMs: number): string {
@@ -147,6 +95,26 @@ function resultFilename(url: string, contentType: string): string {
     }
   }
   return `fitproof-result-${Date.now()}.${extension}`;
+}
+
+/**
+ * Single-line commerce proof receipt built only from real run telemetry.
+ * No fabricated percentages: 0% savings never claims a reduction.
+ */
+function buildProofReceipt(
+  result: CompleteEvent,
+  lookbook?: ResultLookbookInfo | null,
+): string {
+  const savings = lookbook?.preflightSavings;
+  const pct =
+    savings !== null &&
+    savings !== undefined &&
+    savings.originalBytes > 0
+      ? Math.round((savings.savedBytes / savings.originalBytes) * 100)
+      : 0;
+  const preflight =
+    pct > 0 ? `−${pct}% / EXIF stripped` : "EXIF stripped";
+  return `Cache: ${result.cache_hit ? "HIT" : "MISS"} · Latency: ${Math.round(result.timings_ms.total)}ms · Credits: ${result.credits_used} · Pre-flight: ${preflight}`;
 }
 
 function CompleteView({
@@ -315,16 +283,24 @@ function CompleteView({
       />
 
       <div className="mt-4">
+        <BeforeAfterSlider
+          beforeSrc={personPreviewUrl}
+          afterSrc={isLiveImage ? liveUrl : null}
+          beforeAlt="Original person photo, before the try-on"
+          afterAlt="AI-generated try-on preview"
+          beforeLabel="Before · your photo"
+          afterLabel={isLiveImage ? "After · AI preview" : "After · demo"}
+        />
+
+        <p
+          data-proof-receipt="true"
+          className="mt-2 overflow-x-auto whitespace-nowrap rounded-sm border border-acid/25 bg-acid/[0.04] px-3 py-2 font-mono text-[10px] tracking-[0.04em] text-paper/80"
+        >
+          {buildProofReceipt(result, lookbook)}
+        </p>
+
         {isLiveImage && liveUrl !== null ? (
           <>
-            <BeforeAfterSlider
-              beforeSrc={personPreviewUrl}
-              afterSrc={liveUrl}
-              beforeAlt="Original person photo, before the try-on"
-              afterAlt="AI-generated try-on preview"
-              beforeLabel="Before · your photo"
-              afterLabel="After · AI preview"
-            />
             <p className="mt-3 max-w-prose text-xs leading-5 text-paper/60">
               Drag the divider, or focus the handle and use the{" "}
               <kbd className="font-mono text-paper/80">←</kbd>{" "}
@@ -385,7 +361,11 @@ function CompleteView({
             ) : null}
           </>
         ) : result.is_demo ? (
-          <DemoCompletedCard result={result} />
+          <p className="mt-3 text-xs leading-5 text-paper/55">
+            Demo mode — the full pipeline ran with short simulated delays;
+            <code className="font-mono text-paper/75"> result_url</code> stays
+            empty and no live AI image is claimed.
+          </p>
         ) : (
           <div className="rounded-md border border-amber-400/30 bg-amber-400/[0.05] p-4 text-sm leading-6 text-paper/70">
             The run completed in live mode without a usable result URL.

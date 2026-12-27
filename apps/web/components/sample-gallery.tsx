@@ -238,7 +238,7 @@ export function SampleGallery({
   return (
     <div
       className={classNames(
-        "border-b border-paper/10 bg-paper/[0.015]",
+        "min-w-0 border-b border-paper/10 bg-paper/[0.015]",
         compact ? "px-4 py-1.5" : "px-5 py-4 sm:px-6",
       )}
     >
@@ -284,13 +284,13 @@ export function SampleGallery({
         </>
       ) : null}
 
-      <div className={compact ? "flex flex-wrap items-center gap-2.5" : undefined}>
+      <div className={compact ? "flex min-w-0 flex-wrap items-center gap-2.5" : undefined}>
         <div
           role="group"
           aria-label="Sample pairs for quick testing"
           className={classNames(
             "gap-2.5",
-            compact ? "flex flex-wrap sm:flex-nowrap" : "mt-3 grid sm:grid-cols-3",
+            compact ? "flex min-w-0 flex-wrap sm:flex-nowrap" : "mt-3 grid sm:grid-cols-3",
           )}
         >
         {SAMPLE_PAIRS.map((sample) => {
