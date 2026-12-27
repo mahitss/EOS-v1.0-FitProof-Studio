@@ -20,7 +20,6 @@ import { ShortcutsModal } from "@/components/shortcuts-modal";
 import { ShowcaseModal } from "@/components/showcase-modal";
 import { CommandPalette } from "@/components/command-palette";
 import { ArchitectureFlow } from "@/components/architecture-flow";
-import { EditorialEmptyState } from "@/components/editorial-empty-state";
 import { Toast } from "@/components/toast";
 import { LookbookGrid } from "@/components/lookbook-grid";
 import {
