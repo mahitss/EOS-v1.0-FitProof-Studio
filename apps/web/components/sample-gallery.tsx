@@ -232,15 +232,15 @@ export function SampleGallery({
     <div
       className={classNames(
         "border-b border-paper/10 bg-paper/[0.015]",
-        compact ? "px-4 py-2" : "px-5 py-4 sm:px-6",
+        compact ? "px-4 py-1.5" : "px-5 py-4 sm:px-6",
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+      <div className="flex flex-nowrap items-center justify-between gap-2.5 whitespace-nowrap">
         <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper/55">
-          Sample pairs (for quick testing)
+          {compact ? "Sample pairs" : "Sample pairs (for quick testing)"}
         </h3>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-paper/30">
+        <div className="flex shrink-0 items-center gap-2.5">
+          <span className="hidden font-mono text-[9px] uppercase tracking-[0.16em] text-paper/30 sm:inline">
             Local generated fixtures
           </span>
           <button
@@ -282,8 +282,8 @@ export function SampleGallery({
         role="group"
         aria-label="Sample pairs for quick testing"
         className={classNames(
-          "grid gap-2 sm:grid-cols-3",
-          compact ? "mt-2" : "mt-3",
+          "gap-2.5",
+          compact ? "mt-2 flex flex-wrap sm:flex-nowrap" : "mt-3 grid sm:grid-cols-3",
         )}
       >
         {SAMPLE_PAIRS.map((sample) => {
@@ -297,7 +297,7 @@ export function SampleGallery({
               aria-busy={loading}
               aria-label={`Load sample pair: ${sample.label}`}
               className={classNames(
-                "group flex min-w-0 flex-row items-center gap-2.5 rounded-md border border-paper/12 bg-ink p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-55",
+                "group flex min-w-0 flex-row items-center gap-2.5 rounded-md border border-paper/10 bg-ink/50 p-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-55",
                 !compact && "sm:flex-col sm:items-stretch",
                 loading
                   ? "border-acid/55 bg-acid/[0.04]"
@@ -319,7 +319,7 @@ export function SampleGallery({
                   height={55}
                   className={classNames(
                     "object-cover",
-                    compact ? "h-9 w-7" : "h-[55px] w-11 sm:h-16 sm:w-1/2",
+                    compact ? "h-8 w-6" : "h-[55px] w-11 sm:h-16 sm:w-1/2",
                   )}
                 />
                 {/* eslint-disable-next-line @next/next/no-img-element -- local static sample thumbnails do not need next/image optimization */}
@@ -330,7 +330,7 @@ export function SampleGallery({
                   height={55}
                   className={classNames(
                     "border-l border-paper/10 object-cover",
-                    compact ? "h-9 w-7" : "h-[55px] w-11 sm:h-16 sm:w-1/2",
+                    compact ? "h-8 w-6" : "h-[55px] w-11 sm:h-16 sm:w-1/2",
                   )}
                 />
               </span>
@@ -340,7 +340,12 @@ export function SampleGallery({
                   !compact && "sm:flex-none",
                 )}
               >
-                <span className="block break-words text-xs font-medium leading-4 text-paper">
+                <span
+                  className={classNames(
+                    "block text-xs font-medium leading-4 text-paper",
+                    compact ? "whitespace-nowrap" : "break-words",
+                  )}
+                >
                   {sample.label}
                 </span>
                 {!compact ? (

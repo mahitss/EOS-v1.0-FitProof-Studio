@@ -171,7 +171,7 @@ export function UploadCard({
           : "JPEG";
 
   return (
-    <div className="studio-card rounded-lg border border-paper/12 bg-ink-2 p-3.5 sm:p-4">
+    <div className="studio-card rounded-lg border border-paper/[0.09] bg-ink/40 p-3">
       <div className="flex items-baseline justify-between gap-2">
         <div className="min-w-0">
           <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-paper/45">
@@ -196,7 +196,7 @@ export function UploadCard({
           <div
             role="status"
             aria-live="polite"
-            className="flex aspect-[4/3] min-h-[112px] flex-col items-center justify-center gap-2 rounded-md border border-dashed border-acid/40 bg-acid/[0.04] px-4 py-3 text-center"
+            className="flex min-h-[112px] flex-col items-center justify-center gap-2 rounded-md border border-dashed border-acid/40 bg-acid/[0.04] px-4 py-6 text-center"
           >
             <span
               aria-hidden="true"
@@ -304,10 +304,10 @@ export function UploadCard({
             }}
             onDrop={handleDrop}
             className={classNames(
-              "studio-dropzone relative flex aspect-[4/3] min-h-[112px] flex-col items-center justify-center gap-1.5 rounded-md border border-dashed px-3 py-3 text-center focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-acid",
+              "studio-dropzone relative flex min-h-[112px] flex-col items-center justify-center gap-1.5 rounded-md border border-dashed px-3 py-6 text-center focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-acid",
               dragging
                 ? "scale-[1.01] border-acid bg-acid/[0.08] shadow-[0_0_0_3px_rgba(215,255,69,0.08)]"
-                : "border-paper/20 bg-paper/[0.02] hover:border-paper/40",
+                : "border-paper/15 bg-paper/[0.015] hover:border-paper/35",
               disabled && "opacity-50",
             )}
           >
@@ -338,7 +338,7 @@ export function UploadCard({
             <p className="text-xs text-paper/75">
               {dragging ? "Drop to pre-flight" : "Drop image or browse"}
             </p>
-            <p id={`${fieldId}-help`} className="font-mono text-[9px] leading-4 tracking-[0.06em] text-paper/40">
+            <p id={`${fieldId}-help`} className="whitespace-nowrap font-mono text-[9px] leading-4 tracking-[0.06em] text-paper/40">
               JPEG/PNG · EXIF stripped · ≤ 4 MB
             </p>
           </div>

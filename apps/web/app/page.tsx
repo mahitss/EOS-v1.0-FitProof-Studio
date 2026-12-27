@@ -1216,7 +1216,7 @@ export default function Home() {
   return (
     <div id="top" className="min-h-full bg-ink text-paper">
       <header className="border-b border-paper/10">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-8">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-8">
           <a
             href="#top"
             className="inline-flex items-baseline gap-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid"
@@ -1233,7 +1233,7 @@ export default function Home() {
           </a>
           <div
             data-header-controls="true"
-            className="flex h-8 shrink-0 flex-nowrap items-center justify-between gap-1.5 sm:gap-3"
+            className="flex h-8 shrink-0 flex-nowrap items-center justify-between gap-2"
           >
             <button
               type="button"
@@ -1251,7 +1251,7 @@ export default function Home() {
               onReachableChange={handleBackendReachable}
               statsLive={statsLive}
             />
-            <div className="flex items-center gap-1.5 sm:gap-3">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setShowcaseOpen((open) => !open)}
@@ -1259,7 +1259,7 @@ export default function Home() {
                 aria-haspopup="dialog"
                 aria-expanded={showcaseOpen}
                 title="Open the editorial showcase presentation"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-paper/20 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/60 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+                className="inline-flex h-8 w-auto shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-paper/20 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-paper/60 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
               >
                 Showcase
               </button>
@@ -1281,7 +1281,7 @@ export default function Home() {
 
       {snapshot !== null && !snapshotDismissed ? (
         <div
-          className="mx-auto max-w-7xl px-5 py-4 sm:px-8"
+          className="mx-auto max-w-[1440px] px-5 py-4 sm:px-8"
           role="status"
           aria-live="polite"
         >
@@ -1323,7 +1323,7 @@ export default function Home() {
         className="pb-16 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-acid lg:pb-0"
       >
         {!walkthroughDismissed ? (
-          <div className="mx-auto max-w-7xl px-5 pt-3 sm:px-8">
+          <div className="mx-auto max-w-[1440px] px-5 pt-1.5 sm:px-8">
             <JudgeWalkthrough
               sampleReady={person !== null && garment !== null}
               consentConfirmed={consent}
@@ -1333,24 +1333,24 @@ export default function Home() {
           </div>
         ) : null}
 
-        <section className="mx-auto max-w-7xl px-5 pb-4 pt-5 sm:px-8 sm:pt-7">
+        <section className="mx-auto max-w-[1440px] px-5 pb-1 pt-2 sm:px-8 sm:pt-3">
           <p className="font-mono text-[10px] uppercase tracking-[0.26em] text-paper/45">
             FitProof Studio{" "}
             <span className="text-paper/25">/</span> HackTheFashion &apos;26 ·
             Try-On Commerce
           </p>
-          <h1 className="mt-2 font-display text-4xl leading-[0.98] tracking-[-0.02em] text-paper sm:text-5xl">
+          <h1 className="mt-1 font-display text-[2.5rem] leading-[0.98] tracking-[-0.02em] text-paper sm:text-[2.75rem]">
             Try it on <span className="italic text-acid">before</span> you check
             out.
           </h1>
-          <p className="mt-2 max-w-xl text-xs leading-5 text-paper/55 sm:text-sm">
+          <p className="mt-1 max-w-xl text-xs leading-5 text-paper/55 sm:text-sm">
             Two photos, browser pre-flight, live SSE — honest demo or Clothsy
             preview.
           </p>
         </section>
 
         {run.status !== "complete" ? (
-          <div className="mx-auto max-w-7xl px-5 pb-4 sm:px-8">
+          <div className="mx-auto max-w-[1440px] px-5 pb-2 sm:px-8">
             <div
               data-quick-start="true"
               role="region"
@@ -1414,9 +1414,9 @@ export default function Home() {
 
         <div
           data-studio-workspace="true"
-          className="mx-auto grid max-w-7xl gap-5 px-5 pb-8 sm:px-8 lg:grid-cols-12 lg:items-start"
+          className="mx-auto grid max-w-[1440px] gap-5 px-5 pb-6 sm:px-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start"
         >
-          <div className="lg:col-span-5">
+          <div>
             <Panel>
               <PanelHeading
                 index="01 / Studio"
@@ -1475,7 +1475,7 @@ export default function Home() {
                 onResetStudio={handleResetStudio}
                 resetKeys={[studioResetToken]}
               >
-                <div className="space-y-3 p-4">
+                <div className="space-y-2 p-3">
                   <label
                     data-consent-guidance={consentHintActive ? "true" : "false"}
                     className={classNames(
@@ -1539,7 +1539,7 @@ export default function Home() {
                       onClick={handleGenerateClick}
                       disabled={!canGenerate}
                       className={classNames(
-                        "inline-flex h-11 items-center justify-center gap-2 rounded-sm px-5 font-mono text-xs font-semibold uppercase tracking-[0.18em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid disabled:cursor-not-allowed",
+                        "inline-flex h-10 items-center justify-center gap-2 rounded-sm px-5 font-mono text-xs font-semibold uppercase tracking-[0.18em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-acid disabled:cursor-not-allowed",
                         streaming
                           ? "cursor-wait bg-paper/10 text-paper/80"
                           : "bg-acid text-ink hover:bg-paper disabled:bg-paper/10 disabled:text-paper/30",
@@ -1618,7 +1618,7 @@ export default function Home() {
           <div
             ref={resultCardRef}
             data-result-card="true"
-            className="scroll-mt-6 lg:sticky lg:top-6 lg:col-span-7"
+            className="scroll-mt-6 lg:sticky lg:top-6"
           >
             <Panel>
               <PanelHeading
@@ -1649,7 +1649,7 @@ export default function Home() {
 
         <section
           data-under-the-hood="true"
-          className="mx-auto max-w-7xl px-5 pb-6 sm:px-8"
+          className="mx-auto max-w-[1440px] px-5 pb-6 sm:px-8"
         >
           <div className="overflow-hidden rounded-lg border border-paper/12 bg-ink-2">
             <button
@@ -1712,7 +1712,7 @@ export default function Home() {
 
         <section
           data-studio-tabs="true"
-          className="mx-auto max-w-7xl px-5 pb-20 sm:px-8"
+          className="mx-auto max-w-[1440px] px-5 pb-20 sm:px-8"
         >
           <div
             role="tablist"
@@ -1860,7 +1860,7 @@ export default function Home() {
       </main>
 
       <footer className="border-t border-paper/10">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-5 py-6 text-xs leading-5 text-paper/40 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-5 py-6 text-xs leading-5 text-paper/40 sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <p>
             FitProof Studio — try-on commerce preview. Live previews are
             AI-generated and illustrative only.

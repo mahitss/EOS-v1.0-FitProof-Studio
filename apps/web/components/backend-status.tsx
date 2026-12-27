@@ -235,6 +235,7 @@ export function BackendStatus({
     state.kind === "connected"
       ? {
           label: `Connected · ${state.mode}`,
+          shortLabel: `Connected · ${state.mode}`,
           className:
             "border-emerald-400/35 bg-emerald-400/10 text-emerald-300",
           dotClassName: "bg-emerald-400",
@@ -242,24 +243,28 @@ export function BackendStatus({
       : blockedByClient
         ? {
             label: "API · BLOCKED BY CLIENT",
+            shortLabel: "BLOCKED",
             className: "border-amber-400/40 bg-amber-400/10 text-amber-200",
             dotClassName: "bg-amber-300",
           }
         : state.kind === "unreachable"
           ? {
               label: "API · UNREACHABLE",
+              shortLabel: "UNREACHABLE",
               className: "border-coral/45 bg-coral/10 text-coral",
               dotClassName: "bg-coral",
             }
           : state.kind === "waking"
             ? {
                 label: "Waking API…",
+                shortLabel: "Waking…",
                 className:
                   "border-amber-400/40 bg-amber-400/10 text-amber-300",
                 dotClassName: "animate-pulse bg-amber-300",
               }
             : {
                 label: "Checking…",
+                shortLabel: "Checking…",
                 className: "border-paper/20 bg-paper/[0.05] text-paper/65",
                 dotClassName: "animate-pulse bg-paper/50",
               };
@@ -277,7 +282,7 @@ export function BackendStatus({
         if (showDetails) setPopoverOpen(true);
       }}
       onMouseLeave={() => setPopoverOpen(false)}
-      className="relative flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap sm:gap-2"
+      className="relative flex h-8 shrink-0 items-center gap-2 whitespace-nowrap"
     >
       <span
         role="status"
@@ -289,7 +294,8 @@ export function BackendStatus({
           aria-hidden="true"
           className={`h-1.5 w-1.5 shrink-0 rounded-full ${badge.dotClassName}`}
         />
-        {badge.label}
+        <span className="sm:hidden">{badge.shortLabel}</span>
+        <span className="hidden sm:inline">{badge.label}</span>
         {state.kind === "waking" ? (
           <>
             {" "}

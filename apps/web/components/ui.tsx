@@ -43,7 +43,7 @@ export function Panel({
   return (
     <section
       className={classNames(
-        "overflow-hidden rounded-lg border border-paper/12 bg-ink-2",
+        "overflow-hidden rounded-lg border border-paper/[0.09] bg-ink-2",
         className,
       )}
     >
@@ -68,8 +68,8 @@ export function PanelHeading({
   return (
     <div
       className={classNames(
-        "flex flex-wrap items-start justify-between gap-3 border-b border-paper/10",
-        compact ? "px-4 py-2.5" : "px-5 py-4 sm:px-6",
+        "flex flex-wrap items-start justify-between gap-3 border-b border-paper/[0.07]",
+        compact ? "px-4 py-2" : "px-5 py-4 sm:px-6",
       )}
     >
       <div className="min-w-0">

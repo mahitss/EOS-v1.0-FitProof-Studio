@@ -47,76 +47,55 @@ const PIPELINE_STAGES = [
 type BadgeItem = { tone: BadgeTone; label: string };
 
 function IdleState({ onLoadSample }: { onLoadSample?: (() => void) | (() => Promise<void>) | null }) {
+  const pillars = [
+    { title: "Pre-flight", detail: "EXIF stripped, ≤ 4 MB" },
+    { title: "Go gateway", detail: "Consent, cache, SSE" },
+    { title: "Audit export", detail: "PNG & JSON reports" },
+  ];
   return (
-    <div className="relative px-5 py-12 sm:px-10 sm:py-16" data-hero-preview="true">
-      <div className="mx-auto max-w-lg">
-        <div className="rounded-lg border border-paper/12 bg-ink p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-acid">
-              Editorial showcase
-            </p>
-            <h3 className="mt-1 font-display text-2xl leading-tight text-paper">
-              How FitProof works
-            </h3>
-          </div>
-          <p className="mt-3 text-sm leading-6 text-paper/70 max-w-md">
-            Three pillars power every try-on: browser pre-flight, the Go API
-            gateway, and honest audit export. Load a sample pair, confirm
-            consent, and generate to see the full pipeline in action.
+    <div className="p-6" data-hero-preview="true">
+      <div className="rounded-lg border border-paper/[0.08] bg-ink/40 p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="font-display text-xl leading-tight text-paper">
+            How FitProof works
+          </h3>
+          <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-acid">
+            Editorial showcase
           </p>
-          <div className="mt-6 grid gap-4 sm:grid-cols-3">
-            <div className="rounded-md border border-paper/10 bg-ink/30 p-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-md border border-paper/15 bg-acid/10 mb-3">
-                <span className="text-acid font-display text-lg">▸</span>
-              </div>
-              <h4 className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper mb-1">
-                Client pre-flight
-              </h4>
-              <p className="text-xs leading-5 text-paper/60">
-                EXIF/GPS stripped, resized under 4 MB, quality signals checked
-                before upload.
-              </p>
-            </div>
-            <div className="rounded-md border border-paper/10 bg-ink/30 p-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-md border border-paper/15 bg-acid/10 mb-3">
-                <span className="text-acid font-display text-lg">▸</span>
-              </div>
-              <h4 className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper mb-1">
-                Go API gateway
-              </h4>
-              <p className="text-xs leading-5 text-paper/60">
-                Consent gate, SHA-256 cache, rate limits, SSE stage telemetry.
-              </p>
-            </div>
-            <div className="rounded-md border border-paper/10 bg-ink/30 p-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-md border border-paper/15 bg-acid/10 mb-3">
-                <span className="text-acid font-display text-lg">▸</span>
-              </div>
-              <h4 className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper mb-1">
-                Audit &amp; export
-              </h4>
-              <p className="text-xs leading-5 text-paper/60">
-                PNG lookbook cards, JSON/Markdown/HTML reports, replay
-                waterfall.
-              </p>
-            </div>
-          </div>
-          <div className="mt-6 flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => {
-                onLoadSample?.();
-              }}
-              disabled={!onLoadSample}
-              aria-label="Load sample pair 1"
-              className="inline-flex h-9 items-center gap-2 rounded-sm border border-acid/60 bg-acid px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-ink hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-60"
+        </div>
+        <p className="mt-1.5 text-xs leading-5 text-paper/55">
+          Three pillars, one calm workflow.
+        </p>
+        <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
+          {pillars.map((pillar) => (
+            <div
+              key={pillar.title}
+              className="rounded-md border border-paper/[0.07] bg-ink/30 px-3 py-3"
             >
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-acid">
-                Load Sample 1
-              </span>
-              <span aria-hidden="true" className="text-acid">▸</span>
-            </button>
-          </div>
+              <h4 className="font-mono text-[10px] uppercase tracking-[0.16em] text-paper">
+                {pillar.title}
+              </h4>
+              <p className="mt-1 text-[11px] leading-4 text-paper/50">
+                {pillar.detail}
+              </p>
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              onLoadSample?.();
+            }}
+            disabled={!onLoadSample}
+            aria-label="Load sample pair 1"
+            className="inline-flex h-8 items-center gap-2 rounded-sm border border-acid/60 bg-acid px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-ink transition-colors hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Load Sample 1 <span aria-hidden="true">▸</span>
+          </button>
+          <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-paper/35">
+            S · Showcase
+          </span>
         </div>
       </div>
     </div>
