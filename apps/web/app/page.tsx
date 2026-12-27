@@ -226,7 +226,10 @@ export default function Home() {
   const [studioTab, setStudioTab] = useState<StudioTab>("result");
   // M033.1: pinned looks (max 3) for side-by-side commerce comparison.
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
-  const [winnerId, setWinnerId] = useState<string | null>(null);
+  // M035.1: Top Pick and fit notes keyed by garment title so they survive
+  // #snapshot= links across browsers (history IDs are browser-local).
+  const [winnerTitle, setWinnerTitle] = useState<string | null>(null);
+  const [fitNotes, setFitNotes] = useState<Record<string, string>>({});
   const [activeCompareId, setActiveCompareId] = useState<string | null>(null);
   const [garmentSwitchBusy, setGarmentSwitchBusy] = useState(false);
   const [compareExportBusy, setCompareExportBusy] = useState(false);
@@ -300,7 +303,27 @@ export default function Home() {
     // link). Malformed or oversized payloads are rejected silently by the
     // parser; no image bytes, URLs, or secrets are stored in the hash.
     const handleHashChange = () => {
-      setSnapshot(readSnapshotFromLocation());
+      const next = readSnapshotFromLocation();
+      setSnapshot(next);
+      if (next !== null) {
+        const safeWinner = next.winnerTitle ?? null;
+        const safeNotes = next.fitNotes ?? {};
+        setWinnerTitle(safeWinner);
+        setFitNotes(safeNotes);
+        const compareTitles = [
+          ...(safeWinner !== null ? [safeWinner] : []),
+          ...Object.keys(safeNotes),
+        ];
+        if (compareTitles.length > 0) {
+          const matched = historyRef.current
+            .filter((entry) => compareTitles.includes(entry.garmentTitle))
+            .map((entry) => entry.id)
+            .slice(0, 3);
+          if (matched.length >= 2) {
+            setPinnedIds(matched);
+          }
+        }
+      }
     };
     handleHashChange();
     window.addEventListener("hashchange", handleHashChange);
@@ -485,12 +508,20 @@ export default function Home() {
   const currentPinnedId = compareEntry?.id ?? activeRunEntry?.id ?? null;
   const isCurrentPinned =
     currentPinnedId !== null && pinnedIds.includes(currentPinnedId);
+  const winnerId =
+    winnerTitle === null
+      ? null
+      : (pinnedEntries.find((entry) => entry.garmentTitle === winnerTitle)?.id ??
+        null);
 
   function togglePin(entryId: string): void {
     setPinnedIds((previous) => {
       const removing = previous.includes(entryId);
-      if (removing && winnerId === entryId) {
-        setWinnerId(null);
+      if (removing) {
+        const entry = history.find((item) => item.id === entryId);
+        if (entry !== undefined && winnerTitle === entry.garmentTitle) {
+          setWinnerTitle(null);
+        }
       }
       return removing
         ? previous.filter((id) => id !== entryId)
@@ -499,7 +530,28 @@ export default function Home() {
   }
 
   function handlePickWinner(entryId: string): void {
-    setWinnerId((previous) => (previous === entryId ? null : entryId));
+    const entry = pinnedEntries.find((item) => item.id === entryId);
+    if (entry === undefined) {
+      return;
+    }
+    setWinnerTitle((previous) =>
+      previous === entry.garmentTitle ? null : entry.garmentTitle,
+    );
+  }
+
+  function handleSetFitNote(garmentTitle: string, note: string): void {
+    const trimmed = note.trim().slice(0, 80);
+    setFitNotes((previous) => {
+      if (trimmed.length === 0) {
+        if (!(garmentTitle in previous)) {
+          return previous;
+        }
+        const next = { ...previous };
+        delete next[garmentTitle];
+        return next;
+      }
+      return { ...previous, [garmentTitle]: trimmed };
+    });
   }
 
   async function handleCopyCompareSummary(): Promise<boolean> {
@@ -512,14 +564,23 @@ export default function Home() {
         : (pinnedEntries.find((entry) => entry.id === winnerId) ?? null);
     const lines = [
       "FitProof Studio · Try-on compare",
-      ...pinnedEntries.map(
-        (entry, index) =>
-          `${index + 1}. ${entry.garmentTitle} — ${Math.round(entry.timingsMs.total)}ms · ${entry.cacheHit ? "cache HIT (0 credits)" : `cache MISS (${entry.creditsUsed} credit)`}`,
-      ),
+      ...pinnedEntries.map((entry, index) => {
+        const note = fitNotes[entry.garmentTitle];
+        const noteSuffix =
+          note !== undefined && note.length > 0 ? ` · ${note}` : "";
+        return `${index + 1}. ${entry.garmentTitle} — ${Math.round(entry.timingsMs.total)}ms · ${entry.cacheHit ? "cache HIT (0 credits)" : `cache MISS (${entry.creditsUsed} credit)`}${noteSuffix}`;
+      }),
       winnerEntry !== null
         ? `Top pick: ${winnerEntry.garmentTitle}`
         : "Top pick: not chosen",
     ];
+    const pinnedNotes: Record<string, string> = {};
+    for (const entry of pinnedEntries) {
+      const note = fitNotes[entry.garmentTitle];
+      if (note !== undefined && note.length > 0) {
+        pinnedNotes[entry.garmentTitle] = note;
+      }
+    }
     const metrics = deriveSessionMetrics(history);
     const snapshot: SnapshotSummary = {
       version: "1",
@@ -534,6 +595,8 @@ export default function Home() {
       preflightSavedBytes: metrics.preflightSavedBytes,
       preflightSavedPct: metrics.preflightSavedPercent,
       generatedAt: Date.now(),
+      ...(winnerEntry !== null ? { winnerTitle: winnerEntry.garmentTitle } : {}),
+      ...(Object.keys(pinnedNotes).length > 0 ? { fitNotes: pinnedNotes } : {}),
     };
     const hash = buildSnapshotHash(snapshot);
     if (hash !== null) {
@@ -628,6 +691,9 @@ export default function Home() {
           source: runSourceLabel(entry),
           resultImageUrl: entry.resultUrl.length > 0 ? entry.resultUrl : null,
           isDemo: entry.mode === "demo",
+          isTopPick:
+            winnerTitle !== null && entry.garmentTitle === winnerTitle,
+          fitNote: fitNotes[entry.garmentTitle],
         };
       });
       const outcome = await saveContactSheetPng({
@@ -1778,6 +1844,9 @@ export default function Home() {
           winnerId={winnerId}
           onPickWinner={handlePickWinner}
           onCopySummary={handleCopyCompareSummary}
+          fitNotes={fitNotes}
+          winnerTitle={winnerTitle}
+          onSetFitNote={handleSetFitNote}
         />
 
         <section

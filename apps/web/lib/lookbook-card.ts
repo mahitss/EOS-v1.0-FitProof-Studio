@@ -710,6 +710,10 @@ export type ContactSheetOutfit = {
   /** Live result image URL; ignored in demo mode. */
   resultImageUrl: string | null;
   isDemo: boolean;
+  /** M035.1: marks the winning look with a Top Pick badge on the sheet. */
+  isTopPick?: boolean;
+  /** M035.1: optional 1-line fit note shown on the exported card. */
+  fitNote?: string;
 };
 
 export type ContactSheetInput = {
@@ -903,8 +907,17 @@ function drawContactOutfit(
   outfit: ContactSheetOutfit,
   loaded: LoadedContactImage,
 ): void {
-  // Card background.
-  fillRoundedRect(ctx, x, y, width, height, 12, COLORS.ink2, COLORS.border);
+  // Card background (subtle acid outline for the Top Pick).
+  fillRoundedRect(
+    ctx,
+    x,
+    y,
+    width,
+    height,
+    12,
+    COLORS.ink2,
+    outfit.isTopPick === true ? COLORS.acid : COLORS.border,
+  );
 
   // Thumbnail area (left).
   const thumbSize = 112;
@@ -982,6 +995,38 @@ function drawContactOutfit(
   );
   ctx.fillStyle = COLORS.ink;
   ctx.fillText(badgeLabel, mx + 11, y + 50 + 15);
+
+  // Top Pick badge beside the source badge.
+  if (outfit.isTopPick === true) {
+    const topPickText = "♛ TOP PICK";
+    const topPickWidth = Math.ceil(ctx.measureText(topPickText).width) + 20;
+    const topPickX = mx + badgeWidth + 8;
+    if (topPickX + topPickWidth <= x + width - 16) {
+      fillRoundedRect(
+        ctx,
+        topPickX,
+        y + 50,
+        topPickWidth,
+        badgeHeight,
+        badgeHeight / 2,
+        COLORS.acid,
+        null,
+      );
+      ctx.fillStyle = COLORS.ink;
+      ctx.fillText(topPickText, topPickX + 10, y + 50 + 15);
+    }
+  }
+
+  // Optional fit note (right side of the metrics column, no overlap).
+  if (outfit.fitNote !== undefined && outfit.fitNote.trim().length > 0) {
+    ctx.fillStyle = COLORS.acid;
+    ctx.font = `500 11px ${MONO_STACK}`;
+    ctx.fillText(
+      sanitizeCanvasText(`FIT: ${outfit.fitNote.trim()}`, 24),
+      mx + mw / 2,
+      y + 82,
+    );
+  }
 
   // Title Quality Score.
   ctx.fillStyle = COLORS.paperMuted;

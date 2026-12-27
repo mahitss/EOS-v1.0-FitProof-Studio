@@ -17,7 +17,13 @@ type CompareStripProps = {
   onPickWinner: (id: string) => void;
   /** Copies the ready-to-paste verdict, returns true on success (M034.1). */
   onCopySummary: () => Promise<boolean>;
+  /** M035.1: optional 1-line fit notes keyed by garment title. */
+  fitNotes: Record<string, string>;
+  winnerTitle: string | null;
+  onSetFitNote: (garmentTitle: string, note: string) => void;
 };
+
+const FIT_NOTE_PRESETS = ["True to size", "Relaxed", "Layering"] as const;
 
 /**
  * Slim side-by-side comparison of pinned looks (max 3). Renders only after
@@ -33,6 +39,9 @@ export function CompareStrip({
   winnerId,
   onPickWinner,
   onCopySummary,
+  fitNotes,
+  winnerTitle,
+  onSetFitNote,
 }: CompareStripProps) {
   const [copied, setCopied] = useState(false);
   const [copyBusy, setCopyBusy] = useState(false);
@@ -154,6 +163,10 @@ export function CompareStrip({
                   <span className="mt-0.5 block truncate font-mono text-[9px] uppercase tracking-[0.1em] text-paper/45">
                     {Math.round(entry.timingsMs.total)}ms ·{" "}
                     {entry.cacheHit ? "HIT" : "MISS"}
+                    {fitNotes[entry.garmentTitle] !== undefined &&
+                    fitNotes[entry.garmentTitle].length > 0
+                      ? ` · ${fitNotes[entry.garmentTitle]}`
+                      : ""}
                   </span>
                 </span>
               </button>
@@ -185,6 +198,68 @@ export function CompareStrip({
           );
         })}
       </div>
+
+      {(() => {
+        const target =
+          entries.find((entry) => entry.id === winnerId) ??
+          (winnerTitle !== null
+            ? entries.find((entry) => entry.garmentTitle === winnerTitle)
+            : undefined) ??
+          entries.find((entry) => entry.id === activeId);
+        if (target === undefined) {
+          return null;
+        }
+        const currentNote = fitNotes[target.garmentTitle] ?? "";
+        return (
+          <div
+            data-fit-note-row="true"
+            className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-paper/10 bg-ink-2 px-2.5 py-1.5"
+          >
+            <span className="max-w-[180px] truncate font-mono text-[9px] uppercase tracking-[0.12em] text-paper/40">
+              Fit note · {target.garmentTitle}
+            </span>
+            <input
+              type="text"
+              data-fit-note-input="true"
+              value={currentNote}
+              maxLength={80}
+              onChange={(event) =>
+                onSetFitNote(target.garmentTitle, event.target.value)
+              }
+              aria-label={`Fit note for ${target.garmentTitle}`}
+              placeholder="One-line fit note"
+              className="h-6 min-w-[120px] flex-1 rounded-sm border border-paper/15 bg-ink px-2 font-mono text-[10px] text-paper placeholder:text-paper/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+            />
+            <div className="flex items-center gap-1.5">
+              {FIT_NOTE_PRESETS.map((preset) => {
+                const selected = currentNote === preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    data-fit-note-preset={preset}
+                    aria-pressed={selected}
+                    onClick={() =>
+                      onSetFitNote(
+                        target.garmentTitle,
+                        selected ? "" : preset,
+                      )
+                    }
+                    className={classNames(
+                      "inline-flex h-6 items-center rounded-full border px-2 font-mono text-[9px] uppercase tracking-[0.08em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid",
+                      selected
+                        ? "border-acid/60 bg-acid/15 text-acid"
+                        : "border-paper/15 text-paper/50 hover:border-acid/50 hover:text-acid",
+                    )}
+                  >
+                    {preset}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
     </section>
   );
 }

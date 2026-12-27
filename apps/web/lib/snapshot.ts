@@ -22,6 +22,9 @@ export type SnapshotSummary = {
   preflightSavedBytes: number;
   preflightSavedPct: number | null;
   generatedAt: number | null;
+  /** Optional M035.1 compare verdict fields; old links without them stay valid. */
+  winnerTitle?: string;
+  fitNotes?: Record<string, string>;
 };
 
 export type SnapshotParseResult =
@@ -86,6 +89,8 @@ function validateSummary(value: unknown): SnapshotSummary | null {
     preflightSavedBytes,
     preflightSavedPct,
     generatedAt,
+    winnerTitle,
+    fitNotes,
   } = value;
 
   if (version !== SNAPSHOT_VERSION) {
@@ -105,6 +110,24 @@ function validateSummary(value: unknown): SnapshotSummary | null {
   if (!isNullOrFiniteNonNegative(preflightSavedPct)) return null;
   if (!isNullOrFiniteNonNegative(generatedAt)) return null;
 
+  // Schema-safe optional compare verdict fields. Invalid or oversized
+  // compare data is dropped rather than rejecting the whole snapshot.
+  let safeWinnerTitle: string | undefined;
+  if (isString(winnerTitle) && winnerTitle.trim().length > 0 && winnerTitle.length <= 160) {
+    safeWinnerTitle = winnerTitle;
+  }
+  let safeFitNotes: Record<string, string> | undefined;
+  if (isRecord(fitNotes)) {
+    const entries = Object.entries(fitNotes);
+    if (entries.length <= 3 && entries.every(
+      ([key, note]) =>
+        isString(key) && key.length > 0 && key.length <= 160 &&
+        isString(note) && note.length <= 80,
+    )) {
+      safeFitNotes = Object.fromEntries(entries) as Record<string, string>;
+    }
+  }
+
   return {
     version,
     mode,
@@ -118,6 +141,8 @@ function validateSummary(value: unknown): SnapshotSummary | null {
     preflightSavedBytes,
     preflightSavedPct,
     generatedAt,
+    ...(safeWinnerTitle !== undefined ? { winnerTitle: safeWinnerTitle } : {}),
+    ...(safeFitNotes !== undefined ? { fitNotes: safeFitNotes } : {}),
   };
 }
 
