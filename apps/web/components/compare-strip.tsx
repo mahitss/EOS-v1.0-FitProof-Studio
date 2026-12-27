@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import type { RunHistoryEntry } from "@/lib/history";
 import { classNames } from "@/lib/format";
 
@@ -21,6 +21,11 @@ type CompareStripProps = {
   fitNotes: Record<string, string>;
   winnerTitle: string | null;
   onSetFitNote: (garmentTitle: string, note: string) => void;
+  /** M036.1: explicitly inspect a pinned look (for ArrowLeft/ArrowRight). */
+  onInspect: (id: string) => void;
+  /** M036.1: export the 1080x1080 editorial Decision Card PNG. */
+  onExportVerdict: () => Promise<boolean>;
+  verdictBusy?: boolean;
 };
 
 const FIT_NOTE_PRESETS = ["True to size", "Relaxed", "Layering"] as const;
@@ -42,9 +47,13 @@ export function CompareStrip({
   fitNotes,
   winnerTitle,
   onSetFitNote,
+  onInspect,
+  onExportVerdict,
+  verdictBusy = false,
 }: CompareStripProps) {
   const [copied, setCopied] = useState(false);
   const [copyBusy, setCopyBusy] = useState(false);
+  const [verdictSaved, setVerdictSaved] = useState(false);
 
   useEffect(() => {
     if (!copied) {
@@ -53,6 +62,57 @@ export function CompareStrip({
     const timer = window.setTimeout(() => setCopied(false), 2200);
     return () => window.clearTimeout(timer);
   }, [copied]);
+
+  useEffect(() => {
+    if (!verdictSaved) {
+      return;
+    }
+    const timer = window.setTimeout(() => setVerdictSaved(false), 2200);
+    return () => window.clearTimeout(timer);
+  }, [verdictSaved]);
+
+  function handleKeyDown(event: KeyboardEvent<HTMLElement>): void {
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      (target.isContentEditable ||
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.closest('input, textarea, select, [contenteditable="true"]') !== null)
+    ) {
+      return;
+    }
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      const currentIndex = entries.findIndex((entry) => entry.id === activeId);
+      const step = event.key === "ArrowRight" ? 1 : -1;
+      const nextIndex =
+        currentIndex < 0
+          ? 0
+          : (currentIndex + step + entries.length) % entries.length;
+      onInspect(entries[nextIndex].id);
+      return;
+    }
+    if (event.key === "w" || event.key === "W") {
+      event.preventDefault();
+      const targetId =
+        activeId ?? winnerId ?? entries[0]?.id ?? null;
+      if (targetId !== null) {
+        onPickWinner(targetId);
+      }
+    }
+  }
+
+  async function handleVerdict(): Promise<void> {
+    if (verdictBusy) {
+      return;
+    }
+    const ok = await onExportVerdict();
+    if (ok) {
+      setVerdictSaved(true);
+    }
+  }
 
   if (entries.length < 2) {
     return null;
@@ -77,7 +137,9 @@ export function CompareStrip({
     <section
       data-compare-strip="true"
       aria-label="Pinned lookbook comparison"
-      className="mx-auto max-w-[1440px] px-5 pb-2 sm:px-8"
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
+      className="mx-auto max-w-[1440px] rounded-sm px-5 pb-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid sm:px-8"
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-paper/40">
@@ -98,6 +160,24 @@ export function CompareStrip({
             )}
           >
             {copied ? "Copied ✓" : copyBusy ? "Copying…" : "Copy summary"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleVerdict()}
+            disabled={verdictBusy}
+            data-verdict-export="true"
+            className={classNames(
+              "inline-flex h-7 items-center rounded-sm border px-2.5 font-mono text-[9px] uppercase tracking-[0.14em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-wait disabled:opacity-50",
+              verdictSaved
+                ? "border-acid/60 bg-acid text-ink"
+                : "border-acid/40 bg-acid/[0.06] text-acid hover:bg-acid hover:text-ink",
+            )}
+          >
+            {verdictSaved
+              ? "Saved ✓"
+              : verdictBusy
+                ? "Rendering…"
+                : "Verdict PNG"}
           </button>
           <button
             type="button"

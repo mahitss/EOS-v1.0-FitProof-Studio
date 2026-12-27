@@ -1168,3 +1168,241 @@ export async function saveContactSheetPng(
   triggerBlobDownload(outcome.blob, outcome.filename);
   return outcome;
 }
+
+// ============================================================================
+// Shareable 1:1 Decision Card PNG (M036.1)
+// ============================================================================
+
+export const DECISION_CARD_WIDTH = 1080;
+export const DECISION_CARD_HEIGHT = 1080;
+
+export type DecisionCardLook = {
+  garmentTitle: string;
+  totalLatencyMs: number;
+  cacheHit: boolean;
+  creditsUsed: number;
+  fitNote?: string;
+  isWinner: boolean;
+};
+
+export type DecisionCardInput = {
+  /** 2–3 pinned looks, winner flagged via isWinner. */
+  looks: DecisionCardLook[];
+  /** True when any pinned run was demo mode; labels the card DEMO PREVIEW. */
+  isDemo: boolean;
+  /** Credits saved by cache hits (0 credits each). */
+  creditsSaved: number;
+  /** Epoch milliseconds for the card; falls back to export time. */
+  timestamp: number;
+};
+
+export type DecisionCardOutcome = { blob: Blob; filename: string };
+
+function decisionCardFilename(timestamp: number): string {
+  return `fitproof-decision-${timestamp}.png`;
+}
+
+function drawDecisionCard(ctx: CanvasRenderingContext2D, input: DecisionCardInput): void {
+  const W = DECISION_CARD_WIDTH;
+  const H = DECISION_CARD_HEIGHT;
+  const pad = 72;
+
+  ctx.fillStyle = COLORS.ink;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle frame.
+  fillRoundedRect(ctx, 28, 28, W - 56, H - 56, 22, COLORS.ink2, COLORS.border);
+
+  // Brand header.
+  ctx.textAlign = "left";
+  ctx.fillStyle = COLORS.paper;
+  ctx.font = `600 44px ${SERIF_STACK}`;
+  ctx.fillText("FitProof", pad, 116);
+  ctx.fillStyle = COLORS.acid;
+  ctx.font = `italic 600 44px ${SERIF_STACK}`;
+  ctx.fillText("Studio", pad + 200, 116);
+
+  ctx.fillStyle = COLORS.paperFaint;
+  ctx.font = `500 15px ${MONO_STACK}`;
+  ctx.fillText("TRY-ON DECISION  ·  HACKTHEFASHION '26", pad, 152);
+
+  // Honest mode badge (top right).
+  const modeLabel = input.isDemo ? "DEMO PREVIEW" : "LIVE PREVIEW";
+  const modeFill = input.isDemo ? COLORS.amber : COLORS.acid;
+  ctx.font = `700 15px ${MONO_STACK}`;
+  const modeWidth = Math.ceil(ctx.measureText(modeLabel).width) + 34;
+  fillRoundedRect(
+    ctx,
+    W - pad - modeWidth,
+    92,
+    modeWidth,
+    36,
+    18,
+    modeFill,
+    null,
+  );
+  ctx.fillStyle = COLORS.ink;
+  ctx.fillText(modeLabel, W - pad - modeWidth + 17, 116);
+
+  // Divider.
+  ctx.fillStyle = COLORS.border;
+  ctx.fillRect(pad, 190, W - pad * 2, 1);
+
+  const winner =
+    input.looks.find((look) => look.isWinner) ?? input.looks[0];
+  const runners = input.looks.filter((look) => look !== winner);
+
+  if (winner !== undefined) {
+    // Top pick badge.
+    const badgeText = "♛ TOP PICK";
+    ctx.font = `700 16px ${MONO_STACK}`;
+    const badgeWidth = Math.ceil(ctx.measureText(badgeText).width) + 30;
+    fillRoundedRect(ctx, pad, 232, badgeWidth, 38, 19, COLORS.acid, null);
+    ctx.fillStyle = COLORS.ink;
+    ctx.fillText(badgeText, pad + 15, 258);
+
+    // Winning garment name (wrapped to at most 2 lines).
+    ctx.fillStyle = COLORS.paper;
+    ctx.font = `600 54px ${SERIF_STACK}`;
+    const winnerLines = wrapCanvasText(
+      ctx,
+      sanitizeCanvasText(winner.garmentTitle, 90),
+      W - pad * 2,
+      2,
+    );
+    winnerLines.forEach((line, index) => {
+      ctx.fillText(line, pad, 348 + index * 62);
+    });
+
+    const statsY = 348 + winnerLines.length * 62 + 14;
+    ctx.fillStyle = COLORS.paperMuted;
+    ctx.font = `500 17px ${MONO_STACK}`;
+    ctx.fillText(
+      sanitizeCanvasText(
+        `${Math.round(winner.totalLatencyMs)}ms  ·  ${winner.cacheHit ? "CACHE HIT (0 credits)" : `CACHE MISS (${winner.creditsUsed} credit)`}`,
+        60,
+      ),
+      pad,
+      statsY,
+    );
+
+    if (winner.fitNote !== undefined && winner.fitNote.trim().length > 0) {
+      const noteY = statsY + 46;
+      const noteText = `FIT: ${winner.fitNote.trim()}`;
+      ctx.font = `500 17px ${MONO_STACK}`;
+      const noteWidth = Math.ceil(ctx.measureText(noteText).width) + 28;
+      fillRoundedRect(
+        ctx,
+        pad,
+        noteY - 24,
+        Math.min(noteWidth, W - pad * 2),
+        36,
+        8,
+        "rgba(215, 255, 69, 0.12)",
+        COLORS.acid,
+      );
+      ctx.fillStyle = COLORS.acid;
+      ctx.fillText(
+        sanitizeCanvasText(noteText, 44),
+        pad + 14,
+        noteY,
+      );
+    }
+  }
+
+  // Runner-up list.
+  const listTop = 590;
+  ctx.fillStyle = COLORS.paperFaint;
+  ctx.font = `500 14px ${MONO_STACK}`;
+  ctx.fillText("RUNNERS-UP", pad, listTop);
+  ctx.fillStyle = COLORS.border;
+  ctx.fillRect(pad, listTop + 18, W - pad * 2, 1);
+
+  runners.slice(0, 2).forEach((look, index) => {
+    const y = listTop + 68 + index * 82;
+    ctx.fillStyle = COLORS.paper;
+    ctx.font = `600 24px ${SERIF_STACK}`;
+    ctx.fillText(
+      sanitizeCanvasText(`${index + 1}. ${look.garmentTitle}`, 56),
+      pad,
+      y,
+    );
+    ctx.fillStyle = COLORS.paperMuted;
+    ctx.font = `500 14px ${MONO_STACK}`;
+    const detail =
+      `${Math.round(look.totalLatencyMs)}ms · ${look.cacheHit ? "HIT (0 credits)" : `MISS (${look.creditsUsed} credit)`}` +
+      (look.fitNote !== undefined && look.fitNote.trim().length > 0
+        ? ` · ${look.fitNote.trim()}`
+        : "");
+    ctx.fillText(sanitizeCanvasText(detail, 74), pad, y + 30);
+  });
+
+  // Honest telemetry receipt footer.
+  const footerY = H - 168;
+  ctx.fillStyle = COLORS.border;
+  ctx.fillRect(pad, footerY, W - pad * 2, 1);
+  ctx.fillStyle = COLORS.paperMuted;
+  ctx.font = `500 15px ${MONO_STACK}`;
+  ctx.fillText("RECEIPT", pad, footerY + 38);
+  ctx.fillStyle = COLORS.paper;
+  const winnerCache = winner?.cacheHit ? "HIT" : "MISS";
+  const winnerLatency = Math.round(winner?.totalLatencyMs ?? 0);
+  ctx.fillText(
+    `Cache: ${winnerCache} · Latency: ${winnerLatency}ms · Credits saved: ${input.creditsSaved} · ${input.isDemo ? "DEMO PREVIEW" : "LIVE"}`,
+    pad,
+    footerY + 76,
+  );
+  ctx.fillStyle = COLORS.paperFaint;
+  ctx.font = `500 13px ${MONO_STACK}`;
+  ctx.fillText(
+    input.isDemo
+      ? "Demo mode — no live AI image was generated or claimed."
+      : "AI-generated preview — illustrative only.",
+    pad,
+    footerY + 110,
+  );
+}
+
+function decisionCardToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise<Blob>((resolve, reject) => {
+    try {
+      canvas.toBlob((blob) => {
+        if (blob === null) {
+          reject(new Error("The browser could not encode the decision card PNG."));
+          return;
+        }
+        resolve(blob);
+      }, "image/png");
+    } catch (error) {
+      reject(error instanceof Error ? error : new Error("Decision card export failed."));
+    }
+  });
+}
+
+/**
+ * Renders and downloads the 1080×1080 editorial decision card PNG.
+ * Canvas-only typography + metrics: no external images, zero taint risk.
+ */
+export async function saveDecisionCardPng(
+  input: DecisionCardInput,
+): Promise<DecisionCardOutcome> {
+  const stamped: DecisionCardInput = {
+    ...input,
+    timestamp: input.timestamp || Date.now(),
+  };
+  if (typeof document === "undefined") {
+    throw new Error("Canvas 2D is unavailable in this browser.");
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = DECISION_CARD_WIDTH;
+  canvas.height = DECISION_CARD_HEIGHT;
+  const ctx = canvas.getContext("2d");
+  if (ctx === null) {
+    throw new Error("Canvas 2D is unavailable in this browser.");
+  }
+  drawDecisionCard(ctx, stamped);
+  const blob = await decisionCardToPngBlob(canvas);
+  const filename = decisionCardFilename(stamped.timestamp);
+  triggerBlobDownload(blob, filename);
+  return { blob, filename };
+}

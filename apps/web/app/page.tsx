@@ -46,7 +46,9 @@ import {
 } from "@/lib/format";
 import {
   saveContactSheetPng,
+  saveDecisionCardPng,
   type ContactSheetOutfit,
+  type DecisionCardLook,
 } from "@/lib/lookbook-card";
 import { runSourceLabel } from "@/lib/history";
 import { scoreTitleQuality } from "@/lib/title";
@@ -233,6 +235,7 @@ export default function Home() {
   const [activeCompareId, setActiveCompareId] = useState<string | null>(null);
   const [garmentSwitchBusy, setGarmentSwitchBusy] = useState(false);
   const [compareExportBusy, setCompareExportBusy] = useState(false);
+  const [verdictBusy, setVerdictBusy] = useState(false);
   // Soft, temporary guidance ring around the manual 18+ consent checkbox after
   // a sample fills both photos. Never auto-checks consent.
   const [consentHintActive, setConsentHintActive] = useState(false);
@@ -625,6 +628,11 @@ export default function Home() {
     setStudioTab("result");
   }
 
+  function handleInspectCompare(id: string): void {
+    setActiveCompareId(id);
+    setStudioTab("result");
+  }
+
   async function handleSwitchGarment(id: string): Promise<void> {
     if (busy || person === null) {
       return;
@@ -708,6 +716,39 @@ export default function Home() {
       // Silent failure; user can retry.
     } finally {
       setCompareExportBusy(false);
+    }
+  }
+
+  async function handleExportVerdict(): Promise<boolean> {
+    if (pinnedEntries.length < 2 || verdictBusy) {
+      return false;
+    }
+    setVerdictBusy(true);
+    try {
+      const winner =
+        pinnedEntries.find((entry) => entry.id === winnerId) ??
+        pinnedEntries.find((entry) => entry.id === activeCompareId) ??
+        pinnedEntries[0];
+      const looks: DecisionCardLook[] = pinnedEntries.map((entry) => ({
+        garmentTitle: entry.garmentTitle,
+        totalLatencyMs: entry.timingsMs.total,
+        cacheHit: entry.cacheHit,
+        creditsUsed: entry.creditsUsed,
+        fitNote: fitNotes[entry.garmentTitle],
+        isWinner: entry.id === winner?.id,
+      }));
+      const outcome = await saveDecisionCardPng({
+        looks,
+        isDemo: !pinnedEntries.every((entry) => entry.mode === "live"),
+        creditsSaved: pinnedEntries.filter((entry) => entry.cacheHit).length,
+        timestamp: 0,
+      });
+      showToast(`Verdict PNG saved · ${outcome.filename}`);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setVerdictBusy(false);
     }
   }
 
@@ -1847,6 +1888,9 @@ export default function Home() {
           fitNotes={fitNotes}
           winnerTitle={winnerTitle}
           onSetFitNote={handleSetFitNote}
+          onInspect={handleInspectCompare}
+          onExportVerdict={handleExportVerdict}
+          verdictBusy={verdictBusy}
         />
 
         <section
