@@ -22,6 +22,7 @@ type CommandPaletteProps = {
   onExportMarkdown: () => void;
   onOpenShowcase: () => void;
   onResetStudio: () => void;
+  onOpenROI: () => void;
 };
 
 type CommandItem = {
@@ -141,6 +142,14 @@ const COMMAND_ITEMS: CommandItem[] = [
     disabled: false,
     action: () => {},
   },
+  {
+    id: "open-roi",
+    label: "Merchant ROI Calculator",
+    description: "Estimate monthly credits saved and net impact from your real cache telemetry.",
+    hint: "",
+    disabled: false,
+    action: () => {},
+  },
 ];
 
 export function CommandPalette({
@@ -160,6 +169,7 @@ export function CommandPalette({
   onExportMarkdown,
   onOpenShowcase,
   onResetStudio,
+  onOpenROI,
 }: CommandPaletteProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -232,6 +242,9 @@ export function CommandPalette({
         case "reset-studio":
           action = onResetStudio;
           break;
+        case "open-roi":
+          action = onOpenROI;
+          break;
       }
       return { ...item, action, disabled, disabledReason };
     });
@@ -250,6 +263,7 @@ export function CommandPalette({
     onExportMarkdown,
     onOpenShowcase,
     onResetStudio,
+    onOpenROI,
     onClose,
   ]);
 

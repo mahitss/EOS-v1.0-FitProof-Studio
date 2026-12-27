@@ -19,6 +19,7 @@ import {
   type ResultLookbookInfo,
 } from "@/components/result-panel";
 import { CompareStrip } from "@/components/compare-strip";
+import { ROIDrawer } from "@/components/roi-drawer";
 import { RunHistory, type BenchmarkControl } from "@/components/run-history";
 import { ShortcutsModal } from "@/components/shortcuts-modal";
 import { ShowcaseModal } from "@/components/showcase-modal";
@@ -253,6 +254,8 @@ export default function Home() {
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const closeCommandPalette = useCallback(() => setCommandPaletteOpen(false), []);
+  const [roiDrawerOpen, setROIDrawerOpen] = useState(false);
+  const closeROIDrawer = useCallback(() => setROIDrawerOpen(false), []);
   const [showcaseOpen, setShowcaseOpen] = useState(false);
   const closeShowcase = useCallback(() => setShowcaseOpen(false), []);
   const [showcaseEntry, setShowcaseEntry] = useState<RunHistoryEntry | null>(
@@ -2062,6 +2065,16 @@ export default function Home() {
                   <div className="mt-4">
                     <ArchitectureFlow />
                   </div>
+                  <div className="mt-4 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void setROIDrawerOpen(true)}
+                      data-roi-link="true"
+                      className="inline-flex items-center gap-1 rounded-sm border border-paper/15 px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-paper/55 transition-colors hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
+                    >
+                      <span aria-hidden="true">▦</span> ROI calculator
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -2320,8 +2333,18 @@ export default function Home() {
           onExportMarkdown={() => handleExport("md")}
           onOpenShowcase={() => setShowcaseOpen(true)}
           onResetStudio={handleResetStudio}
+          onOpenROI={() => void setROIDrawerOpen(true)}
         />
       </StudioErrorBoundary>
+        <ROIDrawer
+          open={roiDrawerOpen}
+          onClose={closeROIDrawer}
+          runs={history}
+          defaultMonthlyTryOns={null}
+          defaultAOV={null}
+          defaultReturnRatePct={null}
+          defaultCostPerRun={null}
+        />
       <Toast key={toast?.id ?? 0} message={toast?.text ?? null} onDismiss={dismissToast} />
     </div>
   );
