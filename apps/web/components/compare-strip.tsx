@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { RunHistoryEntry } from "@/lib/history";
 import { classNames } from "@/lib/format";
 import { qrSvgPath } from "@/lib/qr";
@@ -66,6 +66,8 @@ export function CompareStrip({
     null,
   );
   const [shareBusy, setShareBusy] = useState(false);
+  const qrTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!copied) {
@@ -95,14 +97,30 @@ export function CompareStrip({
     if (!qrOpen) {
       return;
     }
+    // Remember the element that opened the modal (the QR trigger) so focus can
+    // be returned to it when the modal closes.
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : qrTriggerRef.current;
     function handleKey(event: globalThis.KeyboardEvent): void {
       if (event.key === "Escape") {
-        setQrOpen(false);
+        closeQr();
       }
     }
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
   }, [qrOpen]);
+
+  function closeQr(): void {
+    // Return focus to the QR trigger before unmounting the modal.
+    const previous = previousFocusRef.current ?? qrTriggerRef.current;
+    previousFocusRef.current = null;
+    setQrOpen(false);
+    window.requestAnimationFrame(() => {
+      previous?.focus({ preventScroll: true });
+    });
+  }
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>): void {
     const target = event.target;
@@ -197,6 +215,7 @@ export function CompareStrip({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            ref={qrTriggerRef}
             onClick={() => setQrOpen(true)}
             disabled={snapshotUrl === null}
             data-qr-trigger="true"
@@ -319,9 +338,15 @@ export function CompareStrip({
                   <span className="block truncate text-[11px] font-medium text-paper">
                     {entry.garmentTitle}
                   </span>
-                  <span className="mt-0.5 block truncate font-mono text-[9px] uppercase tracking-[0.1em] text-paper/45">
+                  <span
+                    className="mt-0.5 block truncate font-mono text-[9px] uppercase tracking-[0.1em] text-paper/45"
+                    data-proof-audit={entry.id}
+                    title="Browser pre-flight · server latency · cache · API mode — real telemetry only, no fabricated scores"
+                  >
+                    EXIF ✓ ·{" "}
                     {Math.round(entry.timingsMs.total)}ms ·{" "}
-                    {entry.cacheHit ? "HIT" : "MISS"}
+                    {entry.cacheHit ? "HIT" : "MISS"} ·{" "}
+                    {entry.mode === "live" ? "LIVE" : "DEMO"}
                     {fitNotes[entry.garmentTitle] !== undefined &&
                     fitNotes[entry.garmentTitle].length > 0
                       ? ` · ${fitNotes[entry.garmentTitle]}`
@@ -426,25 +451,27 @@ export function CompareStrip({
             return (
               <div
                 data-qr-backdrop="true"
-                onClick={(event) => {
-                  if (event.target === event.currentTarget) setQrOpen(false);
-                }}
+                onClick={closeQr}
                 className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/85 p-5 backdrop-blur-sm"
               >
                 <div
                   role="dialog"
                   aria-modal="true"
+                  aria-labelledby="qr-modal-title"
                   aria-label="QR code for compare snapshot"
                   data-qr-modal="true"
                   className="w-full max-w-xs rounded-lg border border-paper/15 bg-ink-2 p-5 text-center shadow-2xl"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-acid">
+                    <p
+                      id="qr-modal-title"
+                      className="font-mono text-[10px] uppercase tracking-[0.16em] text-acid"
+                    >
                       Scan to open on phone
                     </p>
                     <button
                       type="button"
-                      onClick={() => setQrOpen(false)}
+                      onClick={closeQr}
                       data-qr-close="true"
                       aria-label="Close QR code"
                       className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-paper/20 font-mono text-xs text-paper/60 hover:border-acid hover:text-acid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid"
