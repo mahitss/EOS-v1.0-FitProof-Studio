@@ -26,7 +26,7 @@ FitProof Studio lets shoppers validate fit before buying:
 
 ---
 
-## Key features (verified in M001–M023)
+## Key features (verified in M001–M040)
 
 | Feature | What it does |
 |---|---|
@@ -34,8 +34,15 @@ FitProof Studio lets shoppers validate fit before buying:
 | **Smart JPEG/PNG Pre-Flight** | Browser-side resize/re-encode/EXIF strip (longest edge 1536 px, ≤4 MB) plus advisory quality diagnostics (brightness, blur, framing). |
 | **Editorial Showcase Mode (S / N)** | Keyboard-driven showcase: `S` opens the editorial presentation, `N` cycles garments, Presenter Notes cue states (no run → cold run complete → cache hit → Contact Sheet & Snapshot). |
 | **Lookbook Contact Sheet PNG** | One-click printable contact sheet of all try-on results for side-by-side comparison. |
-| **Read-Only `#snapshot=` Links** | URL-synchronized studio state; shareable read-only snapshots of any configuration. |
-| **Command Palette (Ctrl/Cmd+K)** | Global palette to jump to samples, presets, and actions. |
+| **Read-Only `#snapshot=` Links** | URL-synchronized studio state; shareable read-only snapshots restore both studio configuration and Compare Strip verdicts (Top Pick + fit notes, M035.1), with legacy payloads remaining valid. |
+| **Before/After Slider** | Draggable split comparison between the original photo and the generated fit preview, keyboard-accessible divider. |
+| **Compare Strip** | Side-by-side comparison of session results with per-entry metrics; supports marking a **Top Pick** and attaching one-line **fit notes** (M034.1 / M035.1). |
+| **1080×1080 Verdict PNG** | One-click export of an editorial 1080×1080 decision card summarizing the Top Pick and fit notes (M036.1). |
+| **QR Handoff** | Dependency-free QR code rendered from the current `#snapshot=` URL so a judge can scan and open the read-only view on a phone (M037.1). |
+| **Native Web Share** | One-tap share of the Verdict PNG + brief text via the Web Share API, with copy/download fallback (M037.1). |
+| **Proof Audit Badge** | Honest audit badge confirming EXIF was stripped from the uploaded image before generation (M038.1). |
+| **Merchant ROI Drawer** | Live-telemetry ROI calculator (measured cache-hit rate once 2+ runs exist, clearly labeled 0.35 modeled fallback otherwise) with Copy ROI brief and **Download .md** export (M039.1 / M040.1). |
+| **Command Palette (Ctrl/Cmd+K)** | Global palette to jump to samples, presets, and actions, including the Merchant ROI Calculator. |
 | **Cold-Start Timer UX ("Waking API… Ns")** | Honest incrementing elapsed counter on slow `/healthz` with a manual "Retry now" button — no page reload. |
 | **Built-in next/og 1200×630 Social Cards** | `ImageResponse`-rendered OG/Twitter images with bundled font and CSS artwork; zero external font/image fetches. |
 | **Error Boundaries + Safe Storage** | React error boundaries contain render failures; localStorage persistence with corruption recovery. |
