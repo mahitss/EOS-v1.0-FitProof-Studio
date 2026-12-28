@@ -6,6 +6,14 @@
 
 ---
 
+## Judge Elevator Pitch
+
+> **Problem:** apparel shoppers return garments because fit is guesswork, and most try-on demos either fake results or leak API keys.
+> **Architecture:** a Go SSE gateway (`POST /api/tryons/stream`) with a SHA-256 result cache (0 ms, 0 credits on hits), singleflight coalescing, and an atomic credit guard — paired with a privacy-first Next.js studio that strips EXIF in the browser and requires manual 18+ consent.
+> **Commerce ROI:** faster repeat try-ons and zero-credit cache hits translate directly into measurable return-rate savings, exported in one click from the Merchant ROI Drawer.
+
+---
+
 ## One-line pitch
 
 FitProof Studio is a privacy-first virtual try-on studio: upload a photo of yourself and a garment, choose a size preset, and see an AI-generated fit preview — all with manual 18+ consent, server-side secrets, and zero fabricated results.
@@ -26,7 +34,7 @@ FitProof Studio lets shoppers validate fit before buying:
 
 ---
 
-## Key features (verified in M001–M040)
+## Key features (verified in M001–M041)
 
 | Feature | What it does |
 |---|---|
@@ -95,6 +103,26 @@ Clothsy API (live mode only)
 - **Devpost submission:** [placeholder]
 
 ## Measured Production Verification
+
+> ### [SWAP AFTER LIVE FLIP]
+>
+> Once `CLOTHSY_API_KEY` is set on Render (`docs/RELEASE_CHECKLIST.md` §1), run
+> `node scripts/check-live.mjs` and `bash scripts/live-smoke.sh` (without `ALLOW_DEMO=1`),
+> then replace the `<...>` placeholders below with the real `is_demo: false` numbers
+> before hitting Submit:
+>
+> - `node scripts/check-live.mjs` → API line reports **`mode=live`**
+> - **Cold run (live):** `is_demo: false`, `cache_hit: false`, non-empty `result_url`,
+>   `credits_used: 1`, `timings_ms.total: <cold_ms>`, `upload: <upload_ms>`,
+>   `generation: <generation_ms>`
+> - **Cache-hit repeat (live, identical inputs):** `cache_hit: true`,
+>   `credits_used: 0`, `timings_ms.total: <cache_hit_ms>`
+> - **`/api/stats` (live):** `mode: "live"`, `live_runs: 1`, `cache_hits: 1`,
+>   `credits_used: 1`
+> - Replace the `[placeholder]` Devpost submission link under **Links** once published.
+>
+> Until then, the verified measurements below are honestly from **demo mode**
+> (`is_demo: true`, empty `result_url`).
 
 Verified on 2026-12-26 against the live Render + Vercel deployment (API in demo mode; `CLOTHSY_API_KEY` not yet active):
 

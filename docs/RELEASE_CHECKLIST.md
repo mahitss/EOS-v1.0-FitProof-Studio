@@ -100,7 +100,7 @@ untouched (clean ~80-word studio). Have Sample #1 loaded and consent ready to ti
 | Time | Action | What to say / highlight |
 |---|---|---|
 | 0:00–0:10 | Show the initial studio | "FitProof Studio — privacy-first virtual try-on validation for apparel commerce, with an honest ~80-word studio and zero fabricated results." |
-| 0:10–0:25 | Upload/pick Sample #1, tick 18+ consent, click Generate; let the SSE pipeline stream | Show `validated → cache_check → uploading → queued → polling → complete`, the **Proof Receipt**, the **Privacy Proof** / **Proof Audit Badge** (EXIF stripped locally), and the **Before/After Slider**. Drag the slider divider (or use arrow keys) between original and fit preview. |
+| 0:10–0:25 | Upload/pick Sample #1, tick 18+ consent, click Generate; let the SSE pipeline stream | Show `validated → cache_check → uploading → queued → polling → complete`, the **Proof Receipt**, the **Proof Audit Badge** (EXIF stripped locally), and the **Before/After Slider**. Drag the slider divider (or use arrow keys) between original and fit preview. |
 | 0:25–0:45 | Run a repeat (cache hit) and open the **Compare Strip** | Show `cache_hit: true`, `credits_used: 0`, then mark a **Top Pick** and type a one-line **fit note** in the Compare Strip. |
 | 0:45–1:05 | Export the **1080×1080 Verdict PNG**; open **QR Handoff** | Click the Verdict PNG button, show the decision card with Top Pick + fit note, then open the QR modal and mention the `#snapshot=` link restores the exact studio state on a phone. |
 | 1:05–1:20 | Open the **Merchant ROI Drawer** (Command Palette or ROI link) | Show live-telemetry metrics, the **Measured** vs **Modeled** cache-hit-rate label, and click **Download .md** to save the ROI brief. |
