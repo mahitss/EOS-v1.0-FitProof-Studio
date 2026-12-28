@@ -2,6 +2,21 @@
 
 Monorepo for **FitProof Studio** — HackTheFashion Global '26, Track: Try-On Commerce.
 
+**Live demo:** [https://fitproof-studio.vercel.app](https://fitproof-studio.vercel.app) · **API health:** [https://fitproof-api-dezq.onrender.com/healthz](https://fitproof-api-dezq.onrender.com/healthz)
+
+> **Mode status (honest):** the live site is running in **demo mode** until
+> `CLOTHSY_API_KEY` is set on Render. Demo mode never fabricates a live result
+> (`is_demo: true`, empty `result_url`); live mode activates automatically once the
+> server-side key is configured. Check in one second with `node scripts/check-live.mjs`.
+
+**Current feature set (M001–M041):** Go SSE gateway with SHA-256 result cache,
+smart JPEG/PNG pre-flight, Before/After Slider, Compare Strip, Top Pick + fit notes,
+read-only `#snapshot=` restore, 1080×1080 Verdict PNG, QR Handoff, Native Web Share,
+Proof Audit Badge, and Merchant ROI Drawer with `.md` export — plus the earlier
+editorial showcase, contact sheet, benchmarking, privacy proofs, and accessibility work.
+Run **`node scripts/verify-all.mjs`** for the one-command local audit of the standalone
+verification scripts.
+
 M002.1 delivers the **API core**: strict multipart validation, SHA-256 result cache,
 singleflight request coalescing, an atomic credit budget guard, a server-side Clothsy
 REST client with an honest demo-mode fallback, an SSE progress stream at
@@ -73,7 +88,16 @@ hides after a run completes, a visually hidden Skip-to-Studio link with visible 
 ring, `<main id="studio-main">` landmark, and a clean heading hierarchy (h1→h2→h3→h4)
 with `:focus-visible` rings throughout.
 
-## Release readiness overview (M001 → M023)
+M024.1–M041.1 add the commerce and proof loop: live-telemetry merchant ROI calculations,
+the **Before/After Slider** and **Compare Strip** with **Top Pick + fit notes**,
+**`#snapshot=` restore** of verdict fields (legacy links remain valid), one-click
+**1080×1080 Verdict PNG**, dependency-free **QR Handoff**, **Native Web Share**, the honest
+**Proof Audit Badge** (EXIF stripped), and the **Merchant ROI Drawer** with Copy brief +
+**Download .md** export. M040.1–M041.1 also introduced the standalone Node verification
+scripts (`verify-qr.mjs`, `verify-roi.mjs`, `verify-snapshot.mjs`, `verify-all.mjs`) and
+M042.1 adds `check-live.mjs` for a 2-line live-readiness probe.
+
+## Release readiness overview (M001 → M041)
 
 For judges: FitProof Studio is a complete try-on commerce studio with a Go SSE Gateway
 backend and a Next.js web frontend, deployable for ₹0 on Render Free + Vercel Hobby.
@@ -84,13 +108,23 @@ backend and a Next.js web frontend, deployable for ₹0 on Render Free + Vercel 
 | Smart JPEG/PNG Pre-Flight | `apps/web` — browser resize/re-encode/EXIF strip, longest edge 1536px, under 4 MB, advisory quality diagnostics | M003.1 / M006.1 |
 | Editorial Showcase Mode (S / N) | `apps/web` — showcase modal (keyboard `S`), next/previous garment navigation | M018.1 / M019.1 |
 | Lookbook Contact Sheet PNG | `apps/web` — one-click printable contact sheet of all try-on results | M017.1 |
-| Read-Only `#snapshot=` Links | `apps/web` — URL-synchronized studio state, shareable read-only snapshots | M017.1 |
-| Command Palette (Ctrl/Cmd+K) | `apps/web` — global palette for samples, presets, and actions | M018.1 |
+| Read-Only `#snapshot=` Links | `apps/web` — URL-synchronized studio state; shareable read-only snapshots restore configuration and Compare Strip verdicts (Top Pick + fit notes), legacy payloads stay valid | M017.1 / M035.1 |
+| Before/After Slider | `apps/web` — draggable split comparison of original vs. generated fit preview, keyboard-accessible divider | M011.1+ |
+| Compare Strip | `apps/web` — side-by-side session result comparison with per-entry metrics | M034.1 |
+| Top Pick + fit notes | `apps/web` — mark a Top Pick and attach one-line fit notes, persisted in `#snapshot=` verdicts | M034.1 / M035.1 |
+| 1080×1080 Verdict PNG | `apps/web` — one-click editorial decision card export with Top Pick and fit notes | M036.1 |
+| QR Handoff | `apps/web/lib/qr.ts` — dependency-free QR code for the current `#snapshot=` URL | M037.1 |
+| Native Web Share | `apps/web` — Web Share API with PNG + brief text and copy/download fallback | M037.1 |
+| Proof Audit Badge | `apps/web` — honest audit confirming EXIF was stripped before generation | M038.1 |
+| Merchant ROI Drawer | `apps/web` — live-telemetry ROI calculator: measured cache-hit rate (2+ runs) or clearly labeled 0.35 modeled fallback, Copy ROI brief, **Download .md** export | M039.1 / M040.1 |
+| Command Palette (Ctrl/Cmd+K) | `apps/web` — global palette for samples, presets, actions, and Merchant ROI Calculator | M018.1 / M039.1 |
 | Cold-Start Timer UX | `apps/web` — `Waking API… Ns` counter + manual "Retry now" on slow `/healthz` | M023.1 |
 | Built-in next/og 1200×630 Social Cards | `apps/web` — `ImageResponse` OG/Twitter images, zero external fetches | M022.1 |
 | Error Boundaries + Safe Storage | `apps/web` — React error boundaries, localStorage with corruption recovery | M021.1 |
 | 18+ Consent Gate | `apps/web` — manual checkbox, never auto-checked, server re-validates `consent=true` | M003.1 |
 | Benchmarking & Audit | `apps/web` — Run 3× Benchmark, P50/P95 latency, JSON/Markdown/HTML exports | M011.1 |
+| Standalone verification audit | `scripts/verify-all.mjs` — runs verify-qr, verify-roi, verify-snapshot sequentially | M040.1 / M041.1 |
+| Live readiness probe | `scripts/check-live.mjs` — 2-line probe of the Vercel site + Render `/healthz` (reports demo vs. live) | M042.1 |
 
 ## Repository layout
 
@@ -105,8 +139,13 @@ backend and a Next.js web frontend, deployable for ₹0 on Render Free + Vercel 
 ├── README.md
 ├── render.yaml             # Render Blueprint for apps/api (free plan)
 ├── scripts
+│   ├── check-live.mjs      # 2-line live-readiness probe: Vercel site + Render /healthz (M042.1)
 │   ├── live-smoke.sh       # One-command live-API smoke test (SSE; no secrets)
-│   └── verify-release.sh   # Zero-dependency one-command release verifier (M024.1)
+│   ├── verify-all.mjs      # One-command local audit running all 3 verify scripts (M041.1)
+│   ├── verify-qr.mjs       # Standalone QR module verification (M038.1)
+│   ├── verify-release.sh   # Zero-dependency one-command release verifier (M024.1)
+│   ├── verify-roi.mjs      # Standalone ROI math verification (M040.1)
+│   └── verify-snapshot.mjs # Standalone snapshot schema verification (M041.1)
 └── apps
     ├── api                 # Go + chi backend (Render)
     │   ├── api_errors.go   # Stable error codes + typed JSON error writer
@@ -260,6 +299,10 @@ npm ci
 npx tsc --noEmit
 npm run lint
 NEXT_PUBLIC_API_URL=http://localhost:8080 npm run build
+
+# Standalone verification scripts + live readiness probe (from repo root)
+node scripts/verify-all.mjs
+node scripts/check-live.mjs
 ```
 
 ## Environment variables
@@ -627,6 +670,54 @@ Preview deployments get a different origin per deployment; CORS allows only one
 `ALLOWED_ORIGIN`, so either test against the production origin or temporarily point
 `ALLOWED_ORIGIN` at a preview origin.
 
+## Standalone verification & live readiness
+
+Three zero-dependency Node scripts verify the pure UI modules against the live source
+without a browser (each compiles the TypeScript module with the project's own `tsc` into a
+temp dir, then imports and asserts on it):
+
+- **`node scripts/verify-qr.mjs`** — QR module: valid `#snapshot=` payloads produce a
+  non-empty SVG path within version limits; oversized payloads return `null`.
+- **`node scripts/verify-roi.mjs`** — ROI math: measured cache rate for 2+ runs (0.5 from
+  10 hits / 20 runs); modeled fallback 0.35 below 2 runs; zero/boundary inputs produce no
+  `NaN` or negative savings; `projectedReturnSavings.low <= mid <= high`.
+- **`node scripts/verify-snapshot.mjs`** — snapshot schema: round-trip encode/decode
+  preserves `winnerTitle` and `fitNotes`; legacy payloads without them decode cleanly;
+  malformed/truncated/oversized `#snapshot=` strings return `null` without throwing;
+  `encodeSnapshot` enforces the size cap.
+
+Run all three in one command with a summary table:
+
+```bash
+node scripts/verify-all.mjs
+# Script            | Status    | Output
+# verify-qr         | PASS      | All QR verification checks passed.
+# verify-roi        | PASS      | All ROI verification checks passed.
+# verify-snapshot   | PASS      | All snapshot verification checks passed.
+# Summary: 3 / 3 script(s) passed.
+```
+
+`node scripts/verify-all.mjs` exits non-zero if any script fails.
+
+### Live health probe (1-second readiness check)
+
+`node scripts/check-live.mjs` uses Node's built-in `fetch` to probe the canonical
+production URLs and prints a crisp 2-line summary:
+
+- **Web:** `https://fitproof-studio.vercel.app` must return HTTP 200 with non-empty HTML.
+- **API:** `https://fitproof-api-dezq.onrender.com/healthz` must return HTTP 200; the script
+  prints the JSON `status` and `mode`.
+
+```bash
+node scripts/check-live.mjs
+# Web  https://fitproof-studio.vercel.app/ -> OK 200 (61,013 bytes HTML)
+# API  https://fitproof-api-dezq.onrender.com/healthz -> OK 200 (status=ok, mode=demo — demo (CLOTHSY_API_KEY not set on Render))
+```
+
+It exits 0 only when both respond 200. `mode=demo` is the honest current state until
+`CLOTHSY_API_KEY` is set on Render; once the key is active the same command prints
+`mode=live`, so the flip can be verified in one second without opening a browser.
+
 ## Release verification
 
 Run `scripts/verify-release.sh` from the repository root before any release. It is a
@@ -655,8 +746,10 @@ Once the Clothsy API key is available:
    `CLOTHSY_API_KEY` = the real key (keep `CLOTHSY_BASE_URL` at
    `https://api.clothsyai.fabricvton.com/api/v1`), then save/redeploy. Never put the key
    in `apps/web`, Vercel, `.env.example`, a shell script, or git.
-2. **Confirm live mode.** `curl https://fitproof-api-dezq.onrender.com/healthz`
-   must return `"mode":"live"` (only the mode is shown, never the key).
+2. **Confirm live mode.** Run `node scripts/check-live.mjs` (or
+   `curl https://fitproof-api-dezq.onrender.com/healthz`): the API line must report
+   `mode=live` (only the mode is shown, never the key). Re-run it to verify the switch
+   from `demo` to `live` in one second.
 3. **Run the live smoke test** from the repository root. It sends raw images (the
    browser pre-flight optimizer is not involved), posts with `consent=true` to
    `${API_URL}/api/tryons/stream`, prints each SSE stage as it arrives plus terminal
