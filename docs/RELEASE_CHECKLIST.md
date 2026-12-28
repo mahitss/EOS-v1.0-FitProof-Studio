@@ -119,3 +119,63 @@ git push origin v1.0.0-demo
 
 After completing the 3-step live flip, tag the verified live state as **`v1.0.0`**
 (or `v1.0.0-live`) with the measured live timings recorded in both docs.
+
+---
+
+## Appendix — Verified production deployment (M026.1)
+
+Historical record of the initial Render/Vercel production deployment; all items below
+were verified in M026.1 (branch `main` @ `b966ffe`).
+
+**Pre-flight (local):** `bash scripts/verify-release.sh` passed; `bash -n
+scripts/live-smoke.sh` reported zero syntax errors; working tree clean; no changes to
+`apps/api`, `apps/web`, `render.yaml`, `.github/workflows/ci.yml`, `package.json`, or
+lockfiles.
+
+**Step 1 — Render Blueprint (API) ✅**
+Blueprint `exs-dcnuu08ae00c73ft5940` (`fitproof-studio`); service `fitproof-api`
+(`srv-dcnuuj4ipgvc73dplsug`); https://dashboard.render.com/blueprint/exs-dcnuu08ae00c73ft5940/syncs
+
+- [x] Connected repository `mahitss/EOS-v1.0-FitProof-Studio`, branch `main`
+- [x] Render read `render.yaml`; set `ALLOWED_ORIGIN=https://fitproof-studio.vercel.app`
+- [x] `CLOTHSY_API_KEY` left blank for **demo mode**
+- [x] `CLOTHSY_BASE_URL` and `CREDIT_BUDGET_CAP` preset by the Blueprint
+- [x] Applied Blueprint; first deploy passed `/healthz` in 47.2 s
+- [x] `GET /healthz` → `{"status":"ok","service":"fitproof-api","mode":"demo"}`
+
+**Step 2 — Vercel (Web) ✅**
+Project `fitproof-studio` (`prj_cVY5QTWkgC3SXZiKNXtEzjpcIi5Y`); production URL
+https://fitproof-studio.vercel.app
+
+- [x] Root Directory `apps/web`; Framework Next.js; Node 24.x
+- [x] Production + Preview env vars: `NEXT_PUBLIC_API_URL=https://fitproof-api-dezq.onrender.com`,
+      `NEXT_PUBLIC_SITE_URL=https://fitproof-studio.vercel.app`
+- [x] Did **not** add `CLOTHSY_API_KEY` to Vercel (server-only secret)
+- [x] Deployed to Production
+
+**Step 3 — CORS lock ✅**
+- [x] `ALLOWED_ORIGIN=https://fitproof-studio.vercel.app` on Render `fitproof-api`
+- [x] `curl -H "Origin: https://fitproof-studio.vercel.app" .../healthz` returns
+      `access-control-allow-origin: https://fitproof-studio.vercel.app`
+
+**Step 4 — Verify demo mode ✅**
+- [x] `/healthz` → `"mode":"demo"`; `/api/stats` → `mode: "demo"`
+- [x] `bash scripts/live-smoke.sh` (`ALLOW_DEMO=1`) cold run: `906 ms`, `cache_hit: false`,
+      `credits_used: 1`, `is_demo: true`, empty `result_url`
+- [x] Identical repeat: `0 ms`, `cache_hit: true`, `credits_used: 0`
+- [x] `/opengraph-image` and `/twitter-image` → HTTP 200 `image/png` 1200×630 (63,337 bytes)
+- [x] `canonical`, `og:url`, `og:image`, `twitter:image`, `robots.txt`, and `sitemap.xml`
+      resolve to `https://fitproof-studio.vercel.app`
+
+**Step 5 — Flip to live mode (when Clothsy key arrives) ⏳** — superseded by §1 above:
+- [ ] In Render → `fitproof-api` → **Environment**, set `CLOTHSY_API_KEY` = the real key
+- [ ] Save/redeploy; confirm `node scripts/check-live.mjs` reports `mode=live`
+- [ ] Run `bash scripts/live-smoke.sh` (no `ALLOW_DEMO`) → `is_demo: false`, non-empty
+      `result_url`, `credits_used: 1`, exit 0
+- [ ] Check `/api/stats` → `live_runs` incremented, `mode: "live"`
+
+**Security reminders**
+- `CLOTHSY_API_KEY` never enters `apps/web`, Vercel, `.env.example`, a shell script, or git
+- `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_SITE_URL` are public; everything else stays server-side
+- 18+ consent is manual, never auto-checked
+- Demo mode never fabricates results (`is_demo: true`, empty `result_url`)
