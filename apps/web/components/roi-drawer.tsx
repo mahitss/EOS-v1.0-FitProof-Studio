@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { classNames } from "@/lib/format";
 import type { RunHistoryEntry } from "@/lib/history";
+import { triggerBlobDownload } from "@/lib/download";
 import {
   calculateROI,
   type ROIInputs,
@@ -176,7 +177,7 @@ export function ROIDrawer({
     };
   }, [open, onClose]);
 
-  const copyText = useMemo(() => {
+  const buildROIMarkdown = useCallback(() => {
     const modeLabel =
       metrics.cacheHitRateMode === "measured"
         ? `Measured session cache rate: ${formatPct(metrics.cacheHitRate)} (${runs.length} completed runs)`
@@ -203,6 +204,8 @@ export function ROIDrawer({
     return lines.join("\n");
   }, [form, metrics, runs]);
 
+  const copyText = useMemo(() => buildROIMarkdown(), [buildROIMarkdown]);
+
   if (!open) {
     return null;
   }
@@ -223,6 +226,16 @@ export function ROIDrawer({
     navigator.clipboard.writeText(copyText);
     setCopyConfirmed(true);
     window.setTimeout(() => setCopyConfirmed(false), 2200);
+  }
+
+  function handleDownloadMarkdown(): void {
+    const markdown = buildROIMarkdown();
+    const timestamp = new Date().toISOString().slice(0, 10);
+    const filename = `fitproof-roi-brief-${timestamp}.md`;
+    triggerBlobDownload(
+      new Blob([markdown], { type: "text/markdown;charset=utf-8" }),
+      filename,
+    );
   }
 
   const inputsReady =
@@ -419,20 +432,31 @@ export function ROIDrawer({
             <p className="font-mono text-[9px] leading-5 text-paper/45">
               Modeled figures are retail assumptions, not guarantees.
             </p>
-            <button
-              type="button"
-              onClick={handleCopy}
-              disabled={!inputsReady}
-              data-roi-copy="true"
-              className={classNames(
-                "inline-flex h-8 items-center gap-1.5 rounded-sm border px-3 font-mono text-[9px] uppercase tracking-[0.14em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-50",
-                copyConfirmed
-                  ? "border-acid/60 bg-acid text-ink"
-                  : "border-paper/20 text-paper/70 hover:border-acid/50 hover:text-acid",
-              )}
-            >
-              {copyConfirmed ? "Copied ✓" : "Copy ROI brief"}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopy}
+                disabled={!inputsReady}
+                data-roi-copy="true"
+                className={classNames(
+                  "inline-flex h-8 items-center gap-1.5 rounded-sm border px-3 font-mono text-[9px] uppercase tracking-[0.14em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid disabled:cursor-not-allowed disabled:opacity-50",
+                  copyConfirmed
+                    ? "border-acid/60 bg-acid text-ink"
+                    : "border-paper/20 text-paper/70 hover:border-acid/50 hover:text-acid",
+                )}
+              >
+                {copyConfirmed ? "Copied ✓" : "Copy ROI brief"}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadMarkdown}
+                disabled={!inputsReady}
+                data-roi-download="true"
+                className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-paper/20 px-3 font-mono text-[9px] uppercase tracking-[0.14em] text-paper/70 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acid hover:border-acid/50 hover:text-acid disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <span aria-hidden="true">⤓</span> Download .md
+              </button>
+            </div>
           </div>
         </div>
       </div>
