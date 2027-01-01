@@ -1,0 +1,2983 @@
+{
+  "total": 112.69999999999999,
+  "fps": 30,
+  "lead": 0.55,
+  "tail": 0.55,
+  "scenes": [
+    {
+      "id": "s1",
+      "narration": "This is FitProof Studio, tested live in the Brave browser against the Clothsy try-on API. Not a simulation. Real uploads, real generation, and a real result.",
+      "audio_dur": 10.896,
+      "dur": 12.0,
+      "start": 0.0,
+      "boundaries": [
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.1,
+          "duration_s": 0.288458,
+          "text": "This"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.4005,
+          "duration_s": 0.16825,
+          "text": "is"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.58075,
+          "duration_s": 0.420666,
+          "text": "FitProof"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.013458,
+          "duration_s": 0.564916,
+          "text": "Studio"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.914916,
+          "duration_s": 0.360583,
+          "text": "tested"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.2875,
+          "duration_s": 0.336541,
+          "text": "live"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.636041,
+          "duration_s": 0.072125,
+          "text": "in"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.720208,
+          "duration_s": 0.072125,
+          "text": "the"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.804333,
+          "duration_s": 0.348541,
+          "text": "Brave"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.164916,
+          "duration_s": 0.408666,
+          "text": "browser"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.585583,
+          "duration_s": 0.3005,
+          "text": "against"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.898083,
+          "duration_s": 0.096166,
+          "text": "the"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.00625,
+          "duration_s": 0.45675,
+          "text": "Clothsy"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.475,
+          "duration_s": 0.420666,
+          "text": "try-on"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.907708,
+          "duration_s": 0.492791,
+          "text": "API"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.747125,
+          "duration_s": 0.3245,
+          "text": "Not"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.083666,
+          "duration_s": 0.048083,
+          "text": "a"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.14375,
+          "duration_s": 0.757208,
+          "text": "simulation"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.2495,
+          "duration_s": 0.3125,
+          "text": "Real"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.574041,
+          "duration_s": 0.528833,
+          "text": "uploads"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.33125,
+          "duration_s": 0.192291,
+          "text": "real"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.535583,
+          "duration_s": 0.76925,
+          "text": "generation"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.388958,
+          "duration_s": 0.192291,
+          "text": "and"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.605291,
+          "duration_s": 0.072125,
+          "text": "a"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.689416,
+          "duration_s": 0.336541,
+          "text": "real"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 10.038,
+          "duration_s": 0.504791,
+          "text": "result"
+        }
+      ],
+      "frames": 360,
+      "audio_start": 0.55,
+      "words": [
+        {
+          "text": "This",
+          "start": 0.65,
+          "end": 0.9385
+        },
+        {
+          "text": "is",
+          "start": 0.9505,
+          "end": 1.1188
+        },
+        {
+          "text": "FitProof",
+          "start": 1.1307,
+          "end": 1.5514
+        },
+        {
+          "text": "Studio",
+          "start": 1.5635,
+          "end": 2.1284
+        },
+        {
+          "text": "tested",
+          "start": 2.4649,
+          "end": 2.8255
+        },
+        {
+          "text": "live",
+          "start": 2.8375,
+          "end": 3.174
+        },
+        {
+          "text": "in",
+          "start": 3.186,
+          "end": 3.2582
+        },
+        {
+          "text": "the",
+          "start": 3.2702,
+          "end": 3.3423
+        },
+        {
+          "text": "Brave",
+          "start": 3.3543,
+          "end": 3.7029
+        },
+        {
+          "text": "browser",
+          "start": 3.7149,
+          "end": 4.1236
+        },
+        {
+          "text": "against",
+          "start": 4.1356,
+          "end": 4.4361
+        },
+        {
+          "text": "the",
+          "start": 4.4481,
+          "end": 4.5442
+        },
+        {
+          "text": "Clothsy",
+          "start": 4.5562,
+          "end": 5.013
+        },
+        {
+          "text": "try-on",
+          "start": 5.025,
+          "end": 5.4457
+        },
+        {
+          "text": "API",
+          "start": 5.4577,
+          "end": 5.9505
+        },
+        {
+          "text": "Not",
+          "start": 6.2971,
+          "end": 6.6216
+        },
+        {
+          "text": "a",
+          "start": 6.6337,
+          "end": 6.6817
+        },
+        {
+          "text": "simulation",
+          "start": 6.6937,
+          "end": 7.451
+        },
+        {
+          "text": "Real",
+          "start": 7.7995,
+          "end": 8.112
+        },
+        {
+          "text": "uploads",
+          "start": 8.124,
+          "end": 8.6529
+        },
+        {
+          "text": "real",
+          "start": 8.8813,
+          "end": 9.0735
+        },
+        {
+          "text": "generation",
+          "start": 9.0856,
+          "end": 9.8548
+        },
+        {
+          "text": "and",
+          "start": 9.939,
+          "end": 10.1312
+        },
+        {
+          "text": "a",
+          "start": 10.1553,
+          "end": 10.2274
+        },
+        {
+          "text": "real",
+          "start": 10.2394,
+          "end": 10.576
+        },
+        {
+          "text": "result",
+          "start": 10.588,
+          "end": 11.0928
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "narration": "The Go gateway started in live mode, with the Clothsy key set only as a server environment variable. The browser never receives it. The health check reports mode live.",
+      "audio_dur": 10.464,
+      "dur": 11.566666666666666,
+      "start": 12.0,
+      "boundaries": [
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.1,
+          "duration_s": 0.16825,
+          "text": "The"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.280291,
+          "duration_s": 0.216333,
+          "text": "Go"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.508666,
+          "duration_s": 0.360583,
+          "text": "gateway"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.88125,
+          "duration_s": 0.384625,
+          "text": "started"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.277875,
+          "duration_s": 0.14425,
+          "text": "in"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.434125,
+          "duration_s": 0.288458,
+          "text": "live"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.734625,
+          "duration_s": 0.3005,
+          "text": "mode"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.359625,
+          "duration_s": 0.120208,
+          "text": "with"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.491833,
+          "duration_s": 0.096166,
+          "text": "the"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.6,
+          "duration_s": 0.46875,
+          "text": "Clothsy"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.08075,
+          "duration_s": 0.216333,
+          "text": "key"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.309125,
+          "duration_s": 0.3005,
+          "text": "set"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.801916,
+          "duration_s": 0.3125,
+          "text": "only"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.126458,
+          "duration_s": 0.16825,
+          "text": "as"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.30675,
+          "duration_s": 0.060083,
+          "text": "a"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.378833,
+          "duration_s": 0.348541,
+          "text": "server"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.739416,
+          "duration_s": 0.564916,
+          "text": "environment"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.316333,
+          "duration_s": 0.625,
+          "text": "variable"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.288,
+          "duration_s": 0.16825,
+          "text": "The"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.46825,
+          "duration_s": 0.48075,
+          "text": "browser"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.961041,
+          "duration_s": 0.3125,
+          "text": "never"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.285583,
+          "duration_s": 0.396625,
+          "text": "receives"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.69425,
+          "duration_s": 0.240375,
+          "text": "it"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.283166,
+          "duration_s": 0.15625,
+          "text": "The"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.451458,
+          "duration_s": 0.276458,
+          "text": "health"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.739916,
+          "duration_s": 0.192291,
+          "text": "check"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.94425,
+          "duration_s": 0.444708,
+          "text": "reports"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.400958,
+          "duration_s": 0.240375,
+          "text": "mode"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.653375,
+          "duration_s": 0.444708,
+          "text": "live"
+        }
+      ],
+      "frames": 347,
+      "audio_start": 12.55,
+      "words": [
+        {
+          "text": "The",
+          "start": 12.65,
+          "end": 12.8183
+        },
+        {
+          "text": "Go",
+          "start": 12.8303,
+          "end": 13.0466
+        },
+        {
+          "text": "gateway",
+          "start": 13.0587,
+          "end": 13.4192
+        },
+        {
+          "text": "started",
+          "start": 13.4313,
+          "end": 13.8159
+        },
+        {
+          "text": "in",
+          "start": 13.8279,
+          "end": 13.9721
+        },
+        {
+          "text": "live",
+          "start": 13.9841,
+          "end": 14.2726
+        },
+        {
+          "text": "mode",
+          "start": 14.2846,
+          "end": 14.5851
+        },
+        {
+          "text": "with",
+          "start": 14.9096,
+          "end": 15.0298
+        },
+        {
+          "text": "the",
+          "start": 15.0418,
+          "end": 15.138
+        },
+        {
+          "text": "Clothsy",
+          "start": 15.15,
+          "end": 15.6188
+        },
+        {
+          "text": "key",
+          "start": 15.6308,
+          "end": 15.8471
+        },
+        {
+          "text": "set",
+          "start": 15.8591,
+          "end": 16.1596
+        },
+        {
+          "text": "only",
+          "start": 16.3519,
+          "end": 16.6644
+        },
+        {
+          "text": "as",
+          "start": 16.6765,
+          "end": 16.8447
+        },
+        {
+          "text": "a",
+          "start": 16.8568,
+          "end": 16.9168
+        },
+        {
+          "text": "server",
+          "start": 16.9288,
+          "end": 17.2774
+        },
+        {
+          "text": "environment",
+          "start": 17.2894,
+          "end": 17.8543
+        },
+        {
+          "text": "variable",
+          "start": 17.8663,
+          "end": 18.4913
+        },
+        {
+          "text": "The",
+          "start": 18.838,
+          "end": 19.0063
+        },
+        {
+          "text": "browser",
+          "start": 19.0183,
+          "end": 19.499
+        },
+        {
+          "text": "never",
+          "start": 19.511,
+          "end": 19.8235
+        },
+        {
+          "text": "receives",
+          "start": 19.8356,
+          "end": 20.2322
+        },
+        {
+          "text": "it",
+          "start": 20.2443,
+          "end": 20.4846
+        },
+        {
+          "text": "The",
+          "start": 20.8332,
+          "end": 20.9894
+        },
+        {
+          "text": "health",
+          "start": 21.0015,
+          "end": 21.2779
+        },
+        {
+          "text": "check",
+          "start": 21.2899,
+          "end": 21.4822
+        },
+        {
+          "text": "reports",
+          "start": 21.4943,
+          "end": 21.939
+        },
+        {
+          "text": "mode",
+          "start": 21.951,
+          "end": 22.1913
+        },
+        {
+          "text": "live",
+          "start": 22.2034,
+          "end": 22.6481
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "narration": "First, the built-in illustration sample. Clothsy rejected it: no clearly visible face. FitProof surfaced the upstream error, and zero credits were spent.",
+      "audio_dur": 10.392,
+      "dur": 11.5,
+      "start": 23.566666666666666,
+      "boundaries": [
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.1,
+          "duration_s": 0.540875,
+          "text": "First"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.845208,
+          "duration_s": 0.120208,
+          "text": "the"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.977416,
+          "duration_s": 0.336541,
+          "text": "built-in"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.325958,
+          "duration_s": 0.588958,
+          "text": "illustration"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.926916,
+          "duration_s": 0.48075,
+          "text": "sample"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.754333,
+          "duration_s": 0.528833,
+          "text": "Clothsy"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.295208,
+          "duration_s": 0.432708,
+          "text": "rejected"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.739916,
+          "duration_s": 0.180291,
+          "text": "it"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.292791,
+          "duration_s": 0.228375,
+          "text": "no"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.533166,
+          "duration_s": 0.408666,
+          "text": "clearly"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.953833,
+          "duration_s": 0.372583,
+          "text": "visible"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.338458,
+          "duration_s": 0.492791,
+          "text": "face"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.179791,
+          "duration_s": 0.540875,
+          "text": "FitProof"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.732708,
+          "duration_s": 0.48075,
+          "text": "surfaced"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.2255,
+          "duration_s": 0.096166,
+          "text": "the"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.333666,
+          "duration_s": 0.492791,
+          "text": "upstream"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.8505,
+          "duration_s": 0.348541,
+          "text": "error"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.4875,
+          "duration_s": 0.120208,
+          "text": "and"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.619708,
+          "duration_s": 0.336541,
+          "text": "zero"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.96825,
+          "duration_s": 0.432708,
+          "text": "credits"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.413,
+          "duration_s": 0.120208,
+          "text": "were"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.545208,
+          "duration_s": 0.504791,
+          "text": "spent"
+        }
+      ],
+      "frames": 345,
+      "audio_start": 24.116666666666667,
+      "words": [
+        {
+          "text": "First",
+          "start": 24.2167,
+          "end": 24.7575
+        },
+        {
+          "text": "the",
+          "start": 24.9619,
+          "end": 25.0821
+        },
+        {
+          "text": "built-in",
+          "start": 25.0941,
+          "end": 25.4306
+        },
+        {
+          "text": "illustration",
+          "start": 25.4426,
+          "end": 26.0316
+        },
+        {
+          "text": "sample",
+          "start": 26.0436,
+          "end": 26.5243
+        },
+        {
+          "text": "Clothsy",
+          "start": 26.871,
+          "end": 27.3998
+        },
+        {
+          "text": "rejected",
+          "start": 27.4119,
+          "end": 27.8446
+        },
+        {
+          "text": "it",
+          "start": 27.8566,
+          "end": 28.0369
+        },
+        {
+          "text": "no",
+          "start": 28.4095,
+          "end": 28.6378
+        },
+        {
+          "text": "clearly",
+          "start": 28.6498,
+          "end": 29.0585
+        },
+        {
+          "text": "visible",
+          "start": 29.0705,
+          "end": 29.4431
+        },
+        {
+          "text": "face",
+          "start": 29.4551,
+          "end": 29.9479
+        },
+        {
+          "text": "FitProof",
+          "start": 30.2965,
+          "end": 30.8373
+        },
+        {
+          "text": "surfaced",
+          "start": 30.8494,
+          "end": 31.3301
+        },
+        {
+          "text": "the",
+          "start": 31.3422,
+          "end": 31.4383
+        },
+        {
+          "text": "upstream",
+          "start": 31.4503,
+          "end": 31.9431
+        },
+        {
+          "text": "error",
+          "start": 31.9672,
+          "end": 32.3157
+        },
+        {
+          "text": "and",
+          "start": 32.6042,
+          "end": 32.7244
+        },
+        {
+          "text": "zero",
+          "start": 32.7364,
+          "end": 33.0729
+        },
+        {
+          "text": "credits",
+          "start": 33.0849,
+          "end": 33.5176
+        },
+        {
+          "text": "were",
+          "start": 33.5297,
+          "end": 33.6499
+        },
+        {
+          "text": "spent",
+          "start": 33.6619,
+          "end": 34.1667
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "narration": "Next, a real portrait and a real garment photo through the same gateway. Upload, queue, poll, complete: eight point five seconds total, is demo false, one credit used, ninety-nine remaining.",
+      "audio_dur": 13.152,
+      "dur": 14.266666666666667,
+      "start": 35.06666666666666,
+      "boundaries": [
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.1,
+          "duration_s": 0.48075,
+          "text": "Next"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.688958,
+          "duration_s": 0.072125,
+          "text": "a"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.797125,
+          "duration_s": 0.3005,
+          "text": "real"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.109625,
+          "duration_s": 0.504791,
+          "text": "portrait"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.698541,
+          "duration_s": 0.14425,
+          "text": "and"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.854791,
+          "duration_s": 0.060083,
+          "text": "a"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.926916,
+          "duration_s": 0.3125,
+          "text": "real"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.251458,
+          "duration_s": 0.348541,
+          "text": "garment"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.612,
+          "duration_s": 0.372583,
+          "text": "photo"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.996625,
+          "duration_s": 0.16825,
+          "text": "through"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.176916,
+          "duration_s": 0.096166,
+          "text": "the"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.285083,
+          "duration_s": 0.396625,
+          "text": "same"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.69375,
+          "duration_s": 0.48075,
+          "text": "gateway"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.521166,
+          "duration_s": 0.540875,
+          "text": "Upload"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.122125,
+          "duration_s": 0.444708,
+          "text": "queue"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.81925,
+          "duration_s": 0.396625,
+          "text": "poll"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.263958,
+          "duration_s": 0.492791,
+          "text": "complete"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.177416,
+          "duration_s": 0.15625,
+          "text": "eight"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.345666,
+          "duration_s": 0.228375,
+          "text": "point"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.586041,
+          "duration_s": 0.228375,
+          "text": "five"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.826458,
+          "duration_s": 0.372583,
+          "text": "seconds"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.211041,
+          "duration_s": 0.396625,
+          "text": "total"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.028375,
+          "duration_s": 0.180291,
+          "text": "is"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.232708,
+          "duration_s": 0.384625,
+          "text": "demo"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.629333,
+          "duration_s": 0.48075,
+          "text": "false"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 10.3505,
+          "duration_s": 0.252416,
+          "text": "one"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 10.614916,
+          "duration_s": 0.336541,
+          "text": "credit"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 10.963458,
+          "duration_s": 0.396625,
+          "text": "used"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 11.6245,
+          "duration_s": 0.625,
+          "text": "ninety-nine"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 12.261541,
+          "duration_s": 0.528833,
+          "text": "remaining"
+        }
+      ],
+      "frames": 428,
+      "audio_start": 35.61666666666666,
+      "words": [
+        {
+          "text": "Next",
+          "start": 35.7167,
+          "end": 36.1974
+        },
+        {
+          "text": "a",
+          "start": 36.3056,
+          "end": 36.3777
+        },
+        {
+          "text": "real",
+          "start": 36.4138,
+          "end": 36.7143
+        },
+        {
+          "text": "portrait",
+          "start": 36.7263,
+          "end": 37.2311
+        },
+        {
+          "text": "and",
+          "start": 37.3152,
+          "end": 37.4595
+        },
+        {
+          "text": "a",
+          "start": 37.4715,
+          "end": 37.5315
+        },
+        {
+          "text": "real",
+          "start": 37.5436,
+          "end": 37.8561
+        },
+        {
+          "text": "garment",
+          "start": 37.8681,
+          "end": 38.2167
+        },
+        {
+          "text": "photo",
+          "start": 38.2287,
+          "end": 38.6012
+        },
+        {
+          "text": "through",
+          "start": 38.6133,
+          "end": 38.7815
+        },
+        {
+          "text": "the",
+          "start": 38.7936,
+          "end": 38.8897
+        },
+        {
+          "text": "same",
+          "start": 38.9017,
+          "end": 39.2984
+        },
+        {
+          "text": "gateway",
+          "start": 39.3104,
+          "end": 39.7912
+        },
+        {
+          "text": "Upload",
+          "start": 40.1378,
+          "end": 40.6787
+        },
+        {
+          "text": "queue",
+          "start": 40.7388,
+          "end": 41.1835
+        },
+        {
+          "text": "poll",
+          "start": 41.4359,
+          "end": 41.8325
+        },
+        {
+          "text": "complete",
+          "start": 41.8806,
+          "end": 42.3734
+        },
+        {
+          "text": "eight",
+          "start": 42.7941,
+          "end": 42.9503
+        },
+        {
+          "text": "point",
+          "start": 42.9623,
+          "end": 43.1907
+        },
+        {
+          "text": "five",
+          "start": 43.2027,
+          "end": 43.4311
+        },
+        {
+          "text": "seconds",
+          "start": 43.4431,
+          "end": 43.8157
+        },
+        {
+          "text": "total",
+          "start": 43.8277,
+          "end": 44.2243
+        },
+        {
+          "text": "is",
+          "start": 44.645,
+          "end": 44.8253
+        },
+        {
+          "text": "demo",
+          "start": 44.8494,
+          "end": 45.234
+        },
+        {
+          "text": "false",
+          "start": 45.246,
+          "end": 45.7267
+        },
+        {
+          "text": "one",
+          "start": 45.9672,
+          "end": 46.2196
+        },
+        {
+          "text": "credit",
+          "start": 46.2316,
+          "end": 46.5681
+        },
+        {
+          "text": "used",
+          "start": 46.5801,
+          "end": 46.9767
+        },
+        {
+          "text": "ninety-nine",
+          "start": 47.2412,
+          "end": 47.8662
+        },
+        {
+          "text": "remaining",
+          "start": 47.8782,
+          "end": 48.407
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "narration": "Here is the real Clothsy output from the Brave run. The red turtleneck is replaced by the blue chambray shirt, with the face and pose preserved.",
+      "audio_dur": 8.928,
+      "dur": 10.033333333333333,
+      "start": 49.33333333333333,
+      "boundaries": [
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.1,
+          "duration_s": 0.348541,
+          "text": "Here"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.460583,
+          "duration_s": 0.16825,
+          "text": "is"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.640875,
+          "duration_s": 0.120208,
+          "text": "the"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.773083,
+          "duration_s": 0.3125,
+          "text": "real"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.097583,
+          "duration_s": 0.432708,
+          "text": "Clothsy"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.542291,
+          "duration_s": 0.396625,
+          "text": "output"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.950958,
+          "duration_s": 0.14425,
+          "text": "from"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.107208,
+          "duration_s": 0.072125,
+          "text": "the"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.191333,
+          "duration_s": 0.360583,
+          "text": "Brave"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.563958,
+          "duration_s": 0.3005,
+          "text": "run"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.211041,
+          "duration_s": 0.180291,
+          "text": "The"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.403375,
+          "duration_s": 0.216333,
+          "text": "red"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.63175,
+          "duration_s": 0.540875,
+          "text": "turtleneck"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.196625,
+          "duration_s": 0.14425,
+          "text": "is"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.352875,
+          "duration_s": 0.552875,
+          "text": "replaced"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.917791,
+          "duration_s": 0.15625,
+          "text": "by"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.086041,
+          "duration_s": 0.132208,
+          "text": "the"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.230291,
+          "duration_s": 0.276458,
+          "text": "blue"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.51875,
+          "duration_s": 0.528833,
+          "text": "chambray"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.059625,
+          "duration_s": 0.396625,
+          "text": "shirt"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.552416,
+          "duration_s": 0.14425,
+          "text": "with"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.708666,
+          "duration_s": 0.108166,
+          "text": "the"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.828833,
+          "duration_s": 0.432708,
+          "text": "face"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.273541,
+          "duration_s": 0.240375,
+          "text": "and"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.525958,
+          "duration_s": 0.384625,
+          "text": "pose"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.922583,
+          "duration_s": 0.649041,
+          "text": "preserved"
+        }
+      ],
+      "frames": 301,
+      "audio_start": 49.883333333333326,
+      "words": [
+        {
+          "text": "Here",
+          "start": 49.9833,
+          "end": 50.3319
+        },
+        {
+          "text": "is",
+          "start": 50.3439,
+          "end": 50.5122
+        },
+        {
+          "text": "the",
+          "start": 50.5242,
+          "end": 50.6444
+        },
+        {
+          "text": "real",
+          "start": 50.6564,
+          "end": 50.9689
+        },
+        {
+          "text": "Clothsy",
+          "start": 50.9809,
+          "end": 51.4136
+        },
+        {
+          "text": "output",
+          "start": 51.4256,
+          "end": 51.8222
+        },
+        {
+          "text": "from",
+          "start": 51.8343,
+          "end": 51.9785
+        },
+        {
+          "text": "the",
+          "start": 51.9905,
+          "end": 52.0627
+        },
+        {
+          "text": "Brave",
+          "start": 52.0747,
+          "end": 52.4352
+        },
+        {
+          "text": "run",
+          "start": 52.4473,
+          "end": 52.7478
+        },
+        {
+          "text": "The",
+          "start": 53.0944,
+          "end": 53.2747
+        },
+        {
+          "text": "red",
+          "start": 53.2867,
+          "end": 53.503
+        },
+        {
+          "text": "turtleneck",
+          "start": 53.5151,
+          "end": 54.056
+        },
+        {
+          "text": "is",
+          "start": 54.08,
+          "end": 54.2242
+        },
+        {
+          "text": "replaced",
+          "start": 54.2362,
+          "end": 54.7891
+        },
+        {
+          "text": "by",
+          "start": 54.8011,
+          "end": 54.9574
+        },
+        {
+          "text": "the",
+          "start": 54.9694,
+          "end": 55.1016
+        },
+        {
+          "text": "blue",
+          "start": 55.1136,
+          "end": 55.3901
+        },
+        {
+          "text": "chambray",
+          "start": 55.4021,
+          "end": 55.9309
+        },
+        {
+          "text": "shirt",
+          "start": 55.943,
+          "end": 56.3396
+        },
+        {
+          "text": "with",
+          "start": 56.4357,
+          "end": 56.58
+        },
+        {
+          "text": "the",
+          "start": 56.592,
+          "end": 56.7002
+        },
+        {
+          "text": "face",
+          "start": 56.7122,
+          "end": 57.1449
+        },
+        {
+          "text": "and",
+          "start": 57.1569,
+          "end": 57.3972
+        },
+        {
+          "text": "pose",
+          "start": 57.4093,
+          "end": 57.7939
+        },
+        {
+          "text": "preserved",
+          "start": 57.8059,
+          "end": 58.455
+        }
+      ]
+    },
+    {
+      "id": "s6",
+      "narration": "Then, the full studio UI in the Brave browser, connected to the live gateway. Pre-flight processed both photos in the browser in one point zero seven seconds. After manual consent, Generate streamed every stage live: six point three seconds server time, with upload, queue, and polling all visible.",
+      "audio_dur": 19.2,
+      "dur": 20.3,
+      "start": 59.36666666666666,
+      "boundaries": [
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.1,
+          "duration_s": 0.372583,
+          "text": "Then"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.520666,
+          "duration_s": 0.120208,
+          "text": "the"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.652875,
+          "duration_s": 0.288458,
+          "text": "full"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.953375,
+          "duration_s": 0.432708,
+          "text": "studio"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.398083,
+          "duration_s": 0.396625,
+          "text": "UI"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.80675,
+          "duration_s": 0.120208,
+          "text": "in"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.938958,
+          "duration_s": 0.072125,
+          "text": "the"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.023083,
+          "duration_s": 0.336541,
+          "text": "Brave"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.371625,
+          "duration_s": 0.504791,
+          "text": "browser"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.948541,
+          "duration_s": 0.492791,
+          "text": "connected"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.453375,
+          "duration_s": 0.072125,
+          "text": "to"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.5375,
+          "duration_s": 0.096166,
+          "text": "the"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.645666,
+          "duration_s": 0.276458,
+          "text": "live"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.934125,
+          "duration_s": 0.45675,
+          "text": "gateway"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.7375,
+          "duration_s": 0.528833,
+          "text": "Pre-flight"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.278375,
+          "duration_s": 0.564916,
+          "text": "processed"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.855291,
+          "duration_s": 0.240375,
+          "text": "both"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.107708,
+          "duration_s": 0.46875,
+          "text": "photos"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.588458,
+          "duration_s": 0.108166,
+          "text": "in"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.708666,
+          "duration_s": 0.096166,
+          "text": "the"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.816833,
+          "duration_s": 0.492791,
+          "text": "browser"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.321625,
+          "duration_s": 0.192291,
+          "text": "in"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.525958,
+          "duration_s": 0.216333,
+          "text": "one"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.754333,
+          "duration_s": 0.3125,
+          "text": "point"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.078833,
+          "duration_s": 0.3125,
+          "text": "zero"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.403375,
+          "duration_s": 0.3125,
+          "text": "seven"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.727875,
+          "duration_s": 0.528833,
+          "text": "seconds"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.605291,
+          "duration_s": 0.372583,
+          "text": "After"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.989916,
+          "duration_s": 0.408666,
+          "text": "manual"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 10.410583,
+          "duration_s": 0.528833,
+          "text": "consent"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 11.227875,
+          "duration_s": 0.444708,
+          "text": "Generate"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 11.684625,
+          "duration_s": 0.408666,
+          "text": "streamed"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 12.201458,
+          "duration_s": 0.252416,
+          "text": "every"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 12.465875,
+          "duration_s": 0.348541,
+          "text": "stage"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 12.826458,
+          "duration_s": 0.372583,
+          "text": "live"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 13.559625,
+          "duration_s": 0.276458,
+          "text": "six"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 13.848083,
+          "duration_s": 0.252416,
+          "text": "point"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 14.1125,
+          "duration_s": 0.204333,
+          "text": "three"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 14.328833,
+          "duration_s": 0.408666,
+          "text": "seconds"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 14.7495,
+          "duration_s": 0.3005,
+          "text": "server"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 15.062,
+          "duration_s": 0.3245,
+          "text": "time"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 15.675,
+          "duration_s": 0.14425,
+          "text": "with"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 15.903375,
+          "duration_s": 0.492791,
+          "text": "upload"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 16.672583,
+          "duration_s": 0.444708,
+          "text": "queue"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 17.2495,
+          "duration_s": 0.240375,
+          "text": "and"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 17.513958,
+          "duration_s": 0.564916,
+          "text": "polling"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 18.150958,
+          "duration_s": 0.180291,
+          "text": "all"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 18.34325,
+          "duration_s": 0.492791,
+          "text": "visible"
+        }
+      ],
+      "frames": 609,
+      "audio_start": 59.91666666666666,
+      "words": [
+        {
+          "text": "Then",
+          "start": 60.0167,
+          "end": 60.3892
+        },
+        {
+          "text": "the",
+          "start": 60.4373,
+          "end": 60.5575
+        },
+        {
+          "text": "full",
+          "start": 60.5695,
+          "end": 60.858
+        },
+        {
+          "text": "studio",
+          "start": 60.87,
+          "end": 61.3027
+        },
+        {
+          "text": "UI",
+          "start": 61.3147,
+          "end": 61.7114
+        },
+        {
+          "text": "in",
+          "start": 61.7234,
+          "end": 61.8436
+        },
+        {
+          "text": "the",
+          "start": 61.8556,
+          "end": 61.9277
+        },
+        {
+          "text": "Brave",
+          "start": 61.9397,
+          "end": 62.2763
+        },
+        {
+          "text": "browser",
+          "start": 62.2883,
+          "end": 62.7931
+        },
+        {
+          "text": "connected",
+          "start": 62.8652,
+          "end": 63.358
+        },
+        {
+          "text": "to",
+          "start": 63.37,
+          "end": 63.4422
+        },
+        {
+          "text": "the",
+          "start": 63.4542,
+          "end": 63.5503
+        },
+        {
+          "text": "live",
+          "start": 63.5623,
+          "end": 63.8388
+        },
+        {
+          "text": "gateway",
+          "start": 63.8508,
+          "end": 64.3075
+        },
+        {
+          "text": "Pre-flight",
+          "start": 64.6542,
+          "end": 65.183
+        },
+        {
+          "text": "processed",
+          "start": 65.195,
+          "end": 65.76
+        },
+        {
+          "text": "both",
+          "start": 65.772,
+          "end": 66.0123
+        },
+        {
+          "text": "photos",
+          "start": 66.0244,
+          "end": 66.4931
+        },
+        {
+          "text": "in",
+          "start": 66.5051,
+          "end": 66.6133
+        },
+        {
+          "text": "the",
+          "start": 66.6253,
+          "end": 66.7215
+        },
+        {
+          "text": "browser",
+          "start": 66.7335,
+          "end": 67.2263
+        },
+        {
+          "text": "in",
+          "start": 67.2383,
+          "end": 67.4306
+        },
+        {
+          "text": "one",
+          "start": 67.4426,
+          "end": 67.659
+        },
+        {
+          "text": "point",
+          "start": 67.671,
+          "end": 67.9835
+        },
+        {
+          "text": "zero",
+          "start": 67.9955,
+          "end": 68.308
+        },
+        {
+          "text": "seven",
+          "start": 68.32,
+          "end": 68.6325
+        },
+        {
+          "text": "seconds",
+          "start": 68.6445,
+          "end": 69.1734
+        },
+        {
+          "text": "After",
+          "start": 69.522,
+          "end": 69.8945
+        },
+        {
+          "text": "manual",
+          "start": 69.9066,
+          "end": 70.3152
+        },
+        {
+          "text": "consent",
+          "start": 70.3272,
+          "end": 70.8561
+        },
+        {
+          "text": "Generate",
+          "start": 71.1445,
+          "end": 71.5892
+        },
+        {
+          "text": "streamed",
+          "start": 71.6013,
+          "end": 72.01
+        },
+        {
+          "text": "every",
+          "start": 72.1181,
+          "end": 72.3705
+        },
+        {
+          "text": "stage",
+          "start": 72.3825,
+          "end": 72.7311
+        },
+        {
+          "text": "live",
+          "start": 72.7431,
+          "end": 73.1157
+        },
+        {
+          "text": "six",
+          "start": 73.4763,
+          "end": 73.7527
+        },
+        {
+          "text": "point",
+          "start": 73.7647,
+          "end": 74.0172
+        },
+        {
+          "text": "three",
+          "start": 74.0292,
+          "end": 74.2335
+        },
+        {
+          "text": "seconds",
+          "start": 74.2455,
+          "end": 74.6542
+        },
+        {
+          "text": "server",
+          "start": 74.6662,
+          "end": 74.9667
+        },
+        {
+          "text": "time",
+          "start": 74.9787,
+          "end": 75.3032
+        },
+        {
+          "text": "with",
+          "start": 75.5917,
+          "end": 75.7359
+        },
+        {
+          "text": "upload",
+          "start": 75.82,
+          "end": 76.3128
+        },
+        {
+          "text": "queue",
+          "start": 76.5892,
+          "end": 77.034
+        },
+        {
+          "text": "and",
+          "start": 77.1662,
+          "end": 77.4065
+        },
+        {
+          "text": "polling",
+          "start": 77.4306,
+          "end": 77.9955
+        },
+        {
+          "text": "all",
+          "start": 78.0676,
+          "end": 78.2479
+        },
+        {
+          "text": "visible",
+          "start": 78.2599,
+          "end": 78.7527
+        }
+      ]
+    },
+    {
+      "id": "s7",
+      "narration": "The result panel confirms is demo false, one credit used, ninety-eight remaining, and a result link that expires in twenty-four hours. Across both live runs: zero demo runs, two credits used, and ninety-eight remaining.",
+      "audio_dur": 14.52,
+      "dur": 15.633333333333333,
+      "start": 79.66666666666666,
+      "boundaries": [
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.1,
+          "duration_s": 0.14425,
+          "text": "The"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.25625,
+          "duration_s": 0.336541,
+          "text": "result"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.604791,
+          "duration_s": 0.264416,
+          "text": "panel"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.88125,
+          "duration_s": 0.504791,
+          "text": "confirms"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.422125,
+          "duration_s": 0.192291,
+          "text": "is"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.626458,
+          "duration_s": 0.372583,
+          "text": "demo"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.011041,
+          "duration_s": 0.432708,
+          "text": "false"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.720208,
+          "duration_s": 0.240375,
+          "text": "one"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.972583,
+          "duration_s": 0.348541,
+          "text": "credit"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.333166,
+          "duration_s": 0.360583,
+          "text": "used"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.99425,
+          "duration_s": 0.444708,
+          "text": "ninety-eight"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.450958,
+          "duration_s": 0.576916,
+          "text": "remaining"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.196166,
+          "duration_s": 0.192291,
+          "text": "and"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.4005,
+          "duration_s": 0.0360409,
+          "text": "a"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.448541,
+          "duration_s": 0.360583,
+          "text": "result"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.821166,
+          "duration_s": 0.240375,
+          "text": "link"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.073541,
+          "duration_s": 0.132208,
+          "text": "that"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.217791,
+          "duration_s": 0.721166,
+          "text": "expires"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.950958,
+          "duration_s": 0.192291,
+          "text": "in"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.155291,
+          "duration_s": 0.588958,
+          "text": "twenty-four"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.75625,
+          "duration_s": 0.516833,
+          "text": "hours"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.619708,
+          "duration_s": 0.45675,
+          "text": "Across"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.088458,
+          "duration_s": 0.240375,
+          "text": "both"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.340875,
+          "duration_s": 0.348541,
+          "text": "live"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.701458,
+          "duration_s": 0.384625,
+          "text": "runs"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 10.446625,
+          "duration_s": 0.336541,
+          "text": "zero"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 10.795208,
+          "duration_s": 0.3245,
+          "text": "demo"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 11.13175,
+          "duration_s": 0.372583,
+          "text": "runs"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 11.75675,
+          "duration_s": 0.228375,
+          "text": "two"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 11.997125,
+          "duration_s": 0.372583,
+          "text": "credits"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 12.38175,
+          "duration_s": 0.396625,
+          "text": "used"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 12.934625,
+          "duration_s": 0.192291,
+          "text": "and"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 13.235083,
+          "duration_s": 0.396625,
+          "text": "ninety-eight"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 13.64375,
+          "duration_s": 0.528833,
+          "text": "remaining"
+        }
+      ],
+      "frames": 469,
+      "audio_start": 80.21666666666665,
+      "words": [
+        {
+          "text": "The",
+          "start": 80.3167,
+          "end": 80.4609
+        },
+        {
+          "text": "result",
+          "start": 80.4729,
+          "end": 80.8095
+        },
+        {
+          "text": "panel",
+          "start": 80.8215,
+          "end": 81.0859
+        },
+        {
+          "text": "confirms",
+          "start": 81.0979,
+          "end": 81.6027
+        },
+        {
+          "text": "is",
+          "start": 81.6388,
+          "end": 81.8311
+        },
+        {
+          "text": "demo",
+          "start": 81.8431,
+          "end": 82.2157
+        },
+        {
+          "text": "false",
+          "start": 82.2277,
+          "end": 82.6604
+        },
+        {
+          "text": "one",
+          "start": 82.9369,
+          "end": 83.1772
+        },
+        {
+          "text": "credit",
+          "start": 83.1892,
+          "end": 83.5378
+        },
+        {
+          "text": "used",
+          "start": 83.5498,
+          "end": 83.9104
+        },
+        {
+          "text": "ninety-eight",
+          "start": 84.2109,
+          "end": 84.6556
+        },
+        {
+          "text": "remaining",
+          "start": 84.6676,
+          "end": 85.2445
+        },
+        {
+          "text": "and",
+          "start": 85.4128,
+          "end": 85.6051
+        },
+        {
+          "text": "a",
+          "start": 85.6172,
+          "end": 85.6532
+        },
+        {
+          "text": "result",
+          "start": 85.6652,
+          "end": 86.0258
+        },
+        {
+          "text": "link",
+          "start": 86.0378,
+          "end": 86.2782
+        },
+        {
+          "text": "that",
+          "start": 86.2902,
+          "end": 86.4224
+        },
+        {
+          "text": "expires",
+          "start": 86.4345,
+          "end": 87.1556
+        },
+        {
+          "text": "in",
+          "start": 87.1676,
+          "end": 87.3599
+        },
+        {
+          "text": "twenty-four",
+          "start": 87.372,
+          "end": 87.9609
+        },
+        {
+          "text": "hours",
+          "start": 87.9729,
+          "end": 88.4897
+        },
+        {
+          "text": "Across",
+          "start": 88.8364,
+          "end": 89.2931
+        },
+        {
+          "text": "both",
+          "start": 89.3051,
+          "end": 89.5455
+        },
+        {
+          "text": "live",
+          "start": 89.5575,
+          "end": 89.9061
+        },
+        {
+          "text": "runs",
+          "start": 89.9181,
+          "end": 90.3027
+        },
+        {
+          "text": "zero",
+          "start": 90.6633,
+          "end": 90.9998
+        },
+        {
+          "text": "demo",
+          "start": 91.0119,
+          "end": 91.3364
+        },
+        {
+          "text": "runs",
+          "start": 91.3484,
+          "end": 91.721
+        },
+        {
+          "text": "two",
+          "start": 91.9734,
+          "end": 92.2018
+        },
+        {
+          "text": "credits",
+          "start": 92.2138,
+          "end": 92.5864
+        },
+        {
+          "text": "used",
+          "start": 92.5984,
+          "end": 92.995
+        },
+        {
+          "text": "and",
+          "start": 93.1513,
+          "end": 93.3436
+        },
+        {
+          "text": "ninety-eight",
+          "start": 93.4517,
+          "end": 93.8484
+        },
+        {
+          "text": "remaining",
+          "start": 93.8604,
+          "end": 94.3892
+        }
+      ]
+    },
+    {
+      "id": "s8",
+      "narration": "One honest note: the hosted Render service still needs its own Clothsy key to flip from demo to live, so this verification ran on the local gateway, with the existing code unchanged. FitProof Studio: try it on before you check out, now proven live in Brave.",
+      "audio_dur": 16.296,
+      "dur": 17.4,
+      "start": 95.29999999999998,
+      "boundaries": [
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.1,
+          "duration_s": 0.264416,
+          "text": "One"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.376458,
+          "duration_s": 0.3005,
+          "text": "honest"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 0.688958,
+          "duration_s": 0.288458,
+          "text": "note"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.362,
+          "duration_s": 0.096166,
+          "text": "the"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.470208,
+          "duration_s": 0.432708,
+          "text": "hosted"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 1.914916,
+          "duration_s": 0.288458,
+          "text": "Render"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.215375,
+          "duration_s": 0.432708,
+          "text": "service"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 2.876458,
+          "duration_s": 0.252416,
+          "text": "still"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.140875,
+          "duration_s": 0.228375,
+          "text": "needs"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.38125,
+          "duration_s": 0.132208,
+          "text": "its"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.597583,
+          "duration_s": 0.204333,
+          "text": "own"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 3.813958,
+          "duration_s": 0.45675,
+          "text": "Clothsy"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.282708,
+          "duration_s": 0.288458,
+          "text": "key"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.583166,
+          "duration_s": 0.14425,
+          "text": "to"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 4.739416,
+          "duration_s": 0.348541,
+          "text": "flip"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.1,
+          "duration_s": 0.240375,
+          "text": "from"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.352416,
+          "duration_s": 0.3125,
+          "text": "demo"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.676916,
+          "duration_s": 0.120208,
+          "text": "to"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 5.809125,
+          "duration_s": 0.408666,
+          "text": "live"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.566333,
+          "duration_s": 0.120208,
+          "text": "so"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.698541,
+          "duration_s": 0.204333,
+          "text": "this"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 6.914916,
+          "duration_s": 0.877416,
+          "text": "verification"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 7.804333,
+          "duration_s": 0.228375,
+          "text": "ran"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.044708,
+          "duration_s": 0.096166,
+          "text": "on"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.152875,
+          "duration_s": 0.084125,
+          "text": "the"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.249041,
+          "duration_s": 0.3005,
+          "text": "local"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 8.561541,
+          "duration_s": 0.420666,
+          "text": "gateway"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.282708,
+          "duration_s": 0.132208,
+          "text": "with"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.426916,
+          "duration_s": 0.072125,
+          "text": "the"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 9.511041,
+          "duration_s": 0.528833,
+          "text": "existing"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 10.051916,
+          "duration_s": 0.3005,
+          "text": "code"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 10.364416,
+          "duration_s": 0.673083,
+          "text": "unchanged"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 11.384125,
+          "duration_s": 0.528833,
+          "text": "FitProof"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 11.925,
+          "duration_s": 0.576916,
+          "text": "Studio"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 12.826458,
+          "duration_s": 0.228375,
+          "text": "try"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 13.066833,
+          "duration_s": 0.084125,
+          "text": "it"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 13.163,
+          "duration_s": 0.192291,
+          "text": "on"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 13.367291,
+          "duration_s": 0.288458,
+          "text": "before"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 13.667791,
+          "duration_s": 0.096166,
+          "text": "you"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 13.775958,
+          "duration_s": 0.252416,
+          "text": "check"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 14.040375,
+          "duration_s": 0.240375,
+          "text": "out"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 14.449041,
+          "duration_s": 0.216333,
+          "text": "now"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 14.677416,
+          "duration_s": 0.396625,
+          "text": "proven"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 15.086041,
+          "duration_s": 0.216333,
+          "text": "live"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 15.314416,
+          "duration_s": 0.120208,
+          "text": "in"
+        },
+        {
+          "type": "WordBoundary",
+          "offset_s": 15.446625,
+          "duration_s": 0.504791,
+          "text": "Brave"
+        }
+      ],
+      "frames": 522,
+      "audio_start": 95.84999999999998,
+      "words": [
+        {
+          "text": "One",
+          "start": 95.95,
+          "end": 96.2144
+        },
+        {
+          "text": "honest",
+          "start": 96.2265,
+          "end": 96.527
+        },
+        {
+          "text": "note",
+          "start": 96.539,
+          "end": 96.8274
+        },
+        {
+          "text": "the",
+          "start": 97.212,
+          "end": 97.3082
+        },
+        {
+          "text": "hosted",
+          "start": 97.3202,
+          "end": 97.7529
+        },
+        {
+          "text": "Render",
+          "start": 97.7649,
+          "end": 98.0534
+        },
+        {
+          "text": "service",
+          "start": 98.0654,
+          "end": 98.4981
+        },
+        {
+          "text": "still",
+          "start": 98.7265,
+          "end": 98.9789
+        },
+        {
+          "text": "needs",
+          "start": 98.9909,
+          "end": 99.2192
+        },
+        {
+          "text": "its",
+          "start": 99.2312,
+          "end": 99.3635
+        },
+        {
+          "text": "own",
+          "start": 99.4476,
+          "end": 99.6519
+        },
+        {
+          "text": "Clothsy",
+          "start": 99.664,
+          "end": 100.1207
+        },
+        {
+          "text": "key",
+          "start": 100.1327,
+          "end": 100.4212
+        },
+        {
+          "text": "to",
+          "start": 100.4332,
+          "end": 100.5774
+        },
+        {
+          "text": "flip",
+          "start": 100.5894,
+          "end": 100.938
+        },
+        {
+          "text": "from",
+          "start": 100.95,
+          "end": 101.1904
+        },
+        {
+          "text": "demo",
+          "start": 101.2024,
+          "end": 101.5149
+        },
+        {
+          "text": "to",
+          "start": 101.5269,
+          "end": 101.6471
+        },
+        {
+          "text": "live",
+          "start": 101.6591,
+          "end": 102.0678
+        },
+        {
+          "text": "so",
+          "start": 102.4163,
+          "end": 102.5365
+        },
+        {
+          "text": "this",
+          "start": 102.5485,
+          "end": 102.7529
+        },
+        {
+          "text": "verification",
+          "start": 102.7649,
+          "end": 103.6423
+        },
+        {
+          "text": "ran",
+          "start": 103.6543,
+          "end": 103.8827
+        },
+        {
+          "text": "on",
+          "start": 103.8947,
+          "end": 103.9909
+        },
+        {
+          "text": "the",
+          "start": 104.0029,
+          "end": 104.087
+        },
+        {
+          "text": "local",
+          "start": 104.099,
+          "end": 104.3995
+        },
+        {
+          "text": "gateway",
+          "start": 104.4115,
+          "end": 104.8322
+        },
+        {
+          "text": "with",
+          "start": 105.1327,
+          "end": 105.2649
+        },
+        {
+          "text": "the",
+          "start": 105.2769,
+          "end": 105.349
+        },
+        {
+          "text": "existing",
+          "start": 105.361,
+          "end": 105.8899
+        },
+        {
+          "text": "code",
+          "start": 105.9019,
+          "end": 106.2024
+        },
+        {
+          "text": "unchanged",
+          "start": 106.2144,
+          "end": 106.8875
+        },
+        {
+          "text": "FitProof",
+          "start": 107.2341,
+          "end": 107.763
+        },
+        {
+          "text": "Studio",
+          "start": 107.775,
+          "end": 108.3519
+        },
+        {
+          "text": "try",
+          "start": 108.6765,
+          "end": 108.9048
+        },
+        {
+          "text": "it",
+          "start": 108.9168,
+          "end": 109.001
+        },
+        {
+          "text": "on",
+          "start": 109.013,
+          "end": 109.2053
+        },
+        {
+          "text": "before",
+          "start": 109.2173,
+          "end": 109.5057
+        },
+        {
+          "text": "you",
+          "start": 109.5178,
+          "end": 109.614
+        },
+        {
+          "text": "check",
+          "start": 109.626,
+          "end": 109.8784
+        },
+        {
+          "text": "out",
+          "start": 109.8904,
+          "end": 110.1307
+        },
+        {
+          "text": "now",
+          "start": 110.299,
+          "end": 110.5154
+        },
+        {
+          "text": "proven",
+          "start": 110.5274,
+          "end": 110.924
+        },
+        {
+          "text": "live",
+          "start": 110.936,
+          "end": 111.1524
+        },
+        {
+          "text": "in",
+          "start": 111.1644,
+          "end": 111.2846
+        },
+        {
+          "text": "Brave",
+          "start": 111.2966,
+          "end": 111.8014
+        }
+      ]
+    }
+  ]
+}

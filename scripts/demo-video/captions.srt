@@ -1,0 +1,117 @@
+1
+00:00:00,590 --> 00:00:06,170
+This is FitProof Studio, tested live in the Brave browser
+against the Clothsy try-on API.
+
+2
+00:00:06,237 --> 00:00:07,671
+Not a simulation.
+
+3
+00:00:07,740 --> 00:00:11,313
+Real uploads, real generation, and a real result.
+
+4
+00:00:12,590 --> 00:00:18,711
+The Go gateway started in live mode, with the Clothsy key
+set only as a server environment variable.
+
+5
+00:00:18,778 --> 00:00:20,705
+The browser never receives it.
+
+6
+00:00:20,773 --> 00:00:22,868
+The health check reports mode live.
+
+7
+00:00:24,157 --> 00:00:26,744
+First, the built-in illustration sample.
+
+8
+00:00:26,811 --> 00:00:28,257
+Clothsy rejected it:
+
+9
+00:00:28,350 --> 00:00:30,168
+no clearly visible face.
+
+10
+00:00:30,237 --> 00:00:34,387
+FitProof surfaced the upstream error, and zero credits
+were spent.
+
+11
+00:00:35,657 --> 00:00:40,011
+Next, a real portrait and a real garment photo through the
+same gateway.
+
+12
+00:00:40,078 --> 00:00:42,593
+Upload, queue, poll, complete:
+
+13
+00:00:42,734 --> 00:00:48,627
+eight point five seconds total, is demo false, one credit
+used, ninety-nine remaining.
+
+14
+00:00:49,923 --> 00:00:52,968
+Here is the real Clothsy output from the Brave run.
+
+15
+00:00:53,034 --> 00:00:58,675
+The red turtleneck is replaced by the blue chambray shirt,
+with the face and pose preserved.
+
+16
+00:00:59,957 --> 00:01:04,528
+Then, the full studio UI in the Brave browser, connected
+to the live gateway.
+
+17
+00:01:04,594 --> 00:01:09,393
+Pre-flight processed both photos in the browser in one
+point zero seven seconds.
+
+18
+00:01:09,462 --> 00:01:13,336
+After manual consent, Generate streamed every stage live:
+
+19
+00:01:13,416 --> 00:01:18,973
+six point three seconds server time, with upload, queue,
+and polling all visible.
+
+20
+00:01:20,257 --> 00:01:28,710
+The result panel confirms is demo false, one credit used,
+ninety-eight remaining, and a result link that expires in
+twenty-four hours.
+
+21
+00:01:28,776 --> 00:01:30,523
+Across both live runs:
+
+22
+00:01:30,603 --> 00:01:34,609
+zero demo runs, two credits used, and ninety-eight
+remaining.
+
+23
+00:01:35,890 --> 00:01:37,047
+One honest note:
+
+24
+00:01:37,152 --> 00:01:47,108
+the hosted Render service still needs its own Clothsy key
+to flip from demo to live, so this verification ran on the
+local gateway, with the existing code unchanged.
+
+25
+00:01:47,174 --> 00:01:48,572
+FitProof Studio:
+
+26
+00:01:48,616 --> 00:01:52,021
+try it on before you check out, now proven live in Brave.
